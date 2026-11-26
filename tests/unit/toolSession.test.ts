@@ -22,11 +22,22 @@ import {
   type Session,
 } from '../../src/interaction/toolSession'
 
+const mark = { solutionKey: 'lb-broth:1.000', solutionLabel: 'LB培养基', solutionColor: '#d9c98a' }
+const otherMark = { solutionKey: 'ampicillin:1.000', solutionLabel: '氨苄', solutionColor: '#e6cf9f' }
+
 const source = {
   sourceKind: 'container' as const,
   sourceUid: 'src-1',
   contents: [{ reagentId: 'lb-broth', volumeUl: 5000 }],
   availableUl: 5000,
+  mark,
+}
+
+const otherSource = {
+  ...source,
+  sourceUid: 'src-2',
+  contents: [{ reagentId: 'ampicillin', volumeUl: 5000 }],
+  mark: otherMark,
 }
 
 function pipetteReady(): Session {
@@ -34,7 +45,7 @@ function pipetteReady(): Session {
 }
 
 describe('移液枪会话（TC-UNIT-SINGLE-001～005）', () => {
-  it('装枪头 → 吸液 → 排液 → 枪头已使用', () => {
+  it('装枪头 → 吸液 → 排液 → 同一种溶液可以继续吸', () => {
     let session = pipetteReady()
     expect(activePipette(session).tip).toBe('new')
     expect(activePipette(session).rangeUl).toBe(1000)
@@ -45,15 +56,29 @@ describe('移液枪会话（TC-UNIT-SINGLE-001～005）', () => {
 
     session = dispensed(session, 600)
     expect(currentHeld(session)?.volumeUl).toBe(400)
-    expect(activePipette(session).tip).toBe('used')
+    expect(activePipette(session).tip).toBe('inUse')
 
     session = dispensed(session, 400)
     expect(currentHeld(session)).toBeNull()
-    expect(activePipette(session).tip).toBe('used')
+    expect(activePipette(session).tip).toBe('inUse')
+    expect(activePipette(session).mark?.solutionLabel).toBe('LB培养基')
 
-    const blocked = aspirate(session, source)
+    const again = aspirate(session, source)
+    expect(currentHeld(again)?.volumeUl).toBe(1000)
+    expect(again.message).toBe('')
+  })
+
+  it('吸过一种溶液后，换另一种溶液必须更换枪头', () => {
+    const used = dispensed(aspirate(pipetteReady(), source), 1000)
+    const blocked = aspirate(used, otherSource)
     expect(currentHeld(blocked)).toBeNull()
-    expect(blocked.message).toContain('已使用')
+    expect(blocked.message).toContain('其他溶液')
+
+    const newTip = takeTip(used)
+    expect(activePipette(newTip).tip).toBe('new')
+    expect(activePipette(newTip).mark).toBeNull()
+    const allowed = aspirate(newTip, otherSource)
+    expect(currentHeld(allowed)?.volumeUl).toBe(1000)
   })
 
   it('源不足时取剩余量并提示', () => {
@@ -95,16 +120,24 @@ describe('移液枪会话（TC-UNIT-SINGLE-001～005）', () => {
 })
 
 describe('移液管、注射器、滤器（TC-UNIT-SINGLE-006～007）', () => {
-  it('移液管取一次液后必须换新', () => {
+  it('移液管可继续吸同一种溶液，换另一种溶液必须取新管', () => {
     let session = takeSerological(selectTool(createSession(index), 'serological'), index)
     session = setToolVolume(session, 2500, index)
     session = aspirate(session, source)
     expect(currentHeld(session)?.volumeUl).toBe(2500)
     session = dispensed(session, 2500)
-    expect(session.serological.state).toBe('used')
-    const again = aspirate(session, source)
-    expect(currentHeld(again)).toBeNull()
-    expect(again.message).toContain('已使用')
+    expect(session.serological.state).toBe('inUse')
+
+    const same = aspirate(session, source)
+    expect(currentHeld(same)?.volumeUl).toBe(2500)
+
+    const blocked = aspirate(dispensed(same, 2500), otherSource)
+    expect(currentHeld(blocked)).toBeNull()
+    expect(blocked.message).toContain('其他溶液')
+
+    const fresh = takeSerological(session, index)
+    expect(fresh.serological.state).toBe('new')
+    expect(fresh.serological.mark).toBeNull()
   })
 
   it('注射器装滤器后，两者都标记已使用', () => {

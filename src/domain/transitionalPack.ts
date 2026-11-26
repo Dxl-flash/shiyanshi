@@ -219,6 +219,7 @@ const CONSUMABLE_BOXES: ConsumableBoxDef[] = [
   { id: 'tip-box', name: '枪头盒', providesId: 'tip-universal', providesKind: 'consumable', visual: 'tipbox' },
   { id: 'pipette-box', name: '移液管盒', providesId: 'serological-pipette', providesKind: 'tool', visual: 'pipetteBox' },
   { id: 'filter-box', name: '滤器盒', providesId: 'filter-025', providesKind: 'consumable', visual: 'filterBox' },
+  { id: 'syringe-tray', name: '注射器托盘', providesId: 'syringe', providesKind: 'tool', visual: 'syringeTray' },
 ]
 
 export const TRANSITIONAL_PACK: ContentPack = {

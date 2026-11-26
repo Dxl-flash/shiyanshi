@@ -72,6 +72,16 @@ async function clickWaste(page: Page) {
   await page.mouse.click(box.x + box.width - 89, box.y + box.height - 74)
 }
 
+async function clickDock(page: Page, key: 'tip' | 'serological' | 'syringe' | 'filter') {
+  const dock = await page.evaluate(() => (window as unknown as {
+    __labTest: { dock: () => { key: string; x: number; y: number; w: number; h: number }[] }
+  }).__labTest.dock())
+  const item = dock.find((entry) => entry.key === key)
+  expect(item, `没有找到取用点 ${key}`).toBeTruthy()
+  const box = await canvasBox(page)
+  await page.mouse.click(box.x + item!.x + item!.w / 2, box.y + item!.y + item!.h / 2)
+}
+
 test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page }) => {
   test.setTimeout(120_000)
   await ready(page)
@@ -82,19 +92,19 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
 
   // 移液枪：装新枪头。
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
-  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickDock(page, 'tip')
 
-  // 25 次 1 mL：吸液 → 排入摇瓶 → 弃枪头 → 换新枪头。
+  // 25 次 1 mL：同一支枪头吸同一种 LB，不需要每次更换。
   for (let index = 0; index < 25; index += 1) {
     await clickItem(page, 'lb-broth')
     await clickItem(page, 'flask-250')
-    await clickWaste(page)
-    await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
   }
   let flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
   expect(flask.volumeUl).toBe(25_000)
 
-  // 换 250 μL 量程，加抗生素。
+  // 换抗生素前必须退掉吸过 LB 的枪头，再取新枪头。
+  await clickWaste(page)
+  await clickDock(page, 'tip')
   const box = await canvasBox(page)
   await page.mouse.move(box.x + 200, box.y + 420)
   await page.getByLabel('量程').fill('250')
@@ -183,28 +193,37 @@ test('浮动提示：输入框可点击输入，退枪头按钮可用，工具�
   await expect(page.locator('.floating-hint')).toContainText('量程 250 μL')
 
   // 退枪头按钮可点。
-  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickDock(page, 'tip')
   await page.locator('.floating-hint').getByRole('button', { name: '退枪头' }).click()
   await expect(page.locator('.floating-hint')).toContainText('枪头：未装')
 })
 
-test('一次性枪头：用过不能直接再吸，换新后可继续', async ({ page }) => {
+test('枪头：同一种溶液可反复吸，换另一种溶液必须更换', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
   await place(page, 'lb-broth', 330, 200)
+  await place(page, 'ampicillin', 450, 200)
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
-  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickDock(page, 'tip')
 
   await clickItem(page, 'lb-broth')
   await clickItem(page, 'flask-250')
-  await clickItem(page, 'lb-broth')
-  await expect(page.locator('.toast')).toContainText('已使用')
 
-  await clickWaste(page)
-  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  // 同一支枪头继续吸 LB：允许。
   await clickItem(page, 'lb-broth')
   const box = await canvasBox(page)
   await page.mouse.move(box.x + 200, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('内含')
+  await page.keyboard.press('Escape')
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
+
+  // 换氨苄：枪头吸过 LB，必须更换。
+  await clickItem(page, 'ampicillin')
+  await expect(page.locator('.toast')).toContainText('其他溶液')
+
+  await clickWaste(page)
+  await clickDock(page, 'tip')
+  await clickItem(page, 'ampicillin')
   await expect(page.locator('.floating-hint')).toContainText('内含')
 })
 
@@ -223,7 +242,7 @@ test('移液管、注射器与滤器：取液量在提示里输入，滤器随�
 
   // 移液管：0.1–10 mL，默认 1 mL。
   await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
-  await page.locator('.tool-consume').filter({ hasText: '移液管盒' }).click()
+  await clickDock(page, 'serological')
   await page.mouse.move(box.x + 200, box.y + 420)
   await page.getByLabel('取液量').fill('2500')
   await clickUid(page, source.uid, 'flask-250')
@@ -231,13 +250,15 @@ test('移液管、注射器与滤器：取液量在提示里输入，滤器随�
   list = await instances(page)
   expect(list.find((item) => item.uid === source.uid)!.volumeUl).toBe(7_500)
   expect(list.find((item) => item.uid === target.uid)!.volumeUl).toBe(2_500)
+  // 同一支移液管继续吸同一种溶液：允许。
   await clickUid(page, source.uid, 'flask-250')
-  await expect(page.locator('.toast')).toContainText('已使用')
+  await page.mouse.move(box.x + 200, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('使用中 ·')
 
   // 注射器：1–10 mL，装滤器后推出 3 mL。
   await page.locator('.toolrail-list').getByRole('button', { name: '注射器' }).click()
-  await page.locator('.tool-consume').filter({ hasText: '注射器' }).click()
-  await page.locator('.tool-consume').filter({ hasText: '滤器盒' }).click()
+  await clickDock(page, 'syringe')
+  await clickDock(page, 'filter')
   await page.mouse.move(box.x + 200, box.y + 420)
   await page.getByLabel('取液量').fill('3000')
   await clickUid(page, source.uid, 'flask-250')
@@ -299,7 +320,7 @@ test('连续排液与 Esc 取消：放不下的留在工具里，取消不改变
   await page.getByRole('button', { name: '加入' }).click()
 
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
-  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickDock(page, 'tip')
   await clickUid(page, source.uid, 'flask-250')
   await clickUid(page, plate.uid, 'wellplate-96')
 
@@ -314,7 +335,7 @@ test('连续排液与 Esc 取消：放不下的留在工具里，取消不改变
 
   const beforeCancel = (await actions(page)).length
   await clickWaste(page)
-  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickDock(page, 'tip')
   await clickUid(page, source.uid, 'flask-250')
   await page.keyboard.press('Escape')
   after = await instances(page)

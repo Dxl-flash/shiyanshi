@@ -262,7 +262,7 @@ describe('Part C 特征测试（第 2 步修正后的行为）', () => {
     expect(stopped.instances.find((item) => item.uid === container.uid)!.running).toBe(false)
   })
 
-  it('一次使用工具：用过的移液管不能再次使用（BR-13）', () => {
+  it('移液管可以在同一种溶液内复用（D-73）', () => {
     let state = empty()
     const p = place(state, 'flask-250')
     state = p.state
@@ -284,8 +284,7 @@ describe('Part C 特征测试（第 2 步修正后的行为）', () => {
       toolId: 'serological-pipette',
       freshTool: false,
     })
-    expect(reused.ok).toBe(false)
-    expect(reused.rejection?.message).toContain('已使用')
+    expect(reused.ok).toBe(true)
   })
 
   it('删除放置步骤后，后续步骤失效但不崩溃（BR-15）', () => {

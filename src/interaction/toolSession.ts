@@ -8,7 +8,7 @@ import type { ContentPackIndex, ContentPart, ToolDef } from '../domain/types'
  */
 
 export type ToolId = 'select' | 'pipette' | 'serological' | 'syringe' | 'pour' | 'open' | 'label' | 'discard'
-export type ToolState = 'none' | 'new' | 'used'
+export type ToolState = 'none' | 'new' | 'inUse' | 'used'
 
 export interface HeldLiquid {
   sourceKind: 'stock' | 'container'
@@ -16,6 +16,14 @@ export interface HeldLiquid {
   reagentId?: string
   contents: ContentPart[]
   volumeUl: number
+  /** 这次吸液是否由全新工具/枪头完成；同一次吸液分多次排液时保持不变。 */
+  freshIntake: boolean
+}
+
+export interface LiquidMark {
+  solutionKey: string
+  solutionLabel: string
+  solutionColor: string
 }
 
 export interface PipetteSlot {
@@ -23,13 +31,15 @@ export interface PipetteSlot {
   tip: ToolState
   rangeUl: number
   held: HeldLiquid | null
+  /** 枪头吸过的溶液（D-73）；全新枪头为空。 */
+  mark: LiquidMark | null
 }
 
 export interface Session {
   tool: ToolId
   activePipetteId: string
   pipettes: Record<string, PipetteSlot>
-  serological: { state: ToolState; volumeUl: number; held: HeldLiquid | null }
+  serological: { state: ToolState; volumeUl: number; held: HeldLiquid | null; mark: LiquidMark | null }
   syringe: { state: ToolState; volumeUl: number; held: HeldLiquid | null; filter: ToolState }
   pourSourceUid: string | null
   pourVolumeUl: number
@@ -42,6 +52,18 @@ export interface AspirateInput {
   reagentId?: string
   contents: ContentPart[]
   availableUl: number
+  mark: LiquidMark
+}
+
+/** 溶液的成分签名：同一试剂或相同比例的混合物视为同一种溶液（D-73）。 */
+export function solutionSignature(contents: ContentPart[]): string {
+  const total = contents.reduce((sum, part) => sum + Math.max(0, part.volumeUl), 0)
+  if (total <= EPS) return ''
+  return contents
+    .filter((part) => part.volumeUl > EPS)
+    .map((part) => `${part.reagentId}:${(part.volumeUl / total).toFixed(3)}`)
+    .sort()
+    .join('|')
 }
 
 const EPS = 0.001
@@ -66,7 +88,7 @@ export function createSession(index: ContentPackIndex): Session {
   const pipettes: Record<string, PipetteSlot> = {}
   for (const id of ids.length > 0 ? ids : [preferred]) {
     const def = toolDef(index, id)
-    pipettes[id] = { id, tip: 'none', rangeUl: def?.rangeUl[1] ?? 1000, held: null }
+    pipettes[id] = { id, tip: 'none', rangeUl: def?.rangeUl[1] ?? 1000, held: null, mark: null }
   }
   const serological = toolDef(index, 'serological-pipette')
   const syringe = toolDef(index, 'syringe')
@@ -74,7 +96,7 @@ export function createSession(index: ContentPackIndex): Session {
     tool: 'select',
     activePipetteId: preferred,
     pipettes,
-    serological: { state: 'none', volumeUl: serological?.defaultUl ?? 1000, held: null },
+    serological: { state: 'none', volumeUl: serological?.defaultUl ?? 1000, held: null, mark: null },
     syringe: { state: 'none', volumeUl: syringe?.defaultUl ?? 1000, held: null, filter: 'none' },
     pourSourceUid: null,
     pourVolumeUl: 0,
@@ -131,7 +153,7 @@ export function takeTip(session: Session): Session {
     ...session,
     pipettes: {
       ...session.pipettes,
-      [session.activePipetteId]: { ...current, tip: 'new' },
+      [session.activePipetteId]: { ...current, tip: 'new', mark: null },
     },
     message: '已装上新枪头',
   }
@@ -146,7 +168,7 @@ export function discardTip(session: Session): Session {
     ...session,
     pipettes: {
       ...session.pipettes,
-      [session.activePipetteId]: { ...current, tip: 'none', held: null },
+      [session.activePipetteId]: { ...current, tip: 'none', held: null, mark: null },
     },
     message: '枪头已弃去',
   }
@@ -175,6 +197,7 @@ export function takeSerological(session: Session, index: ContentPackIndex): Sess
       state: 'new',
       volumeUl: clamp(session.serological.volumeUl, def?.rangeUl[0] ?? 100, def?.rangeUl[1] ?? 10000),
       held: null,
+      mark: null,
     },
     message: '已取一支新移液管',
   }
@@ -234,12 +257,29 @@ export function currentHeld(session: Session): HeldLiquid | null {
   return null
 }
 
+/** 当前枪头/移液管记录的溶液；全新工具为空。 */
+export function currentMark(session: Session): LiquidMark | null {
+  if (session.tool === 'pipette') return activePipette(session).mark
+  if (session.tool === 'serological') return session.serological.mark
+  return null
+}
+
+/** 本次排液是否由全新工具/枪头完成（写入 freshTool）。 */
+export function isFreshTool(session: Session): boolean {
+  if (session.tool === 'pipette') return activePipette(session).tip === 'new'
+  if (session.tool === 'serological') return session.serological.state === 'new'
+  if (session.tool === 'syringe') return session.syringe.state === 'new'
+  return false
+}
+
 export function canAspirate(session: Session): boolean {
   if (session.tool === 'pipette') {
     const slot = activePipette(session)
-    return slot.tip === 'new' && !slot.held
+    return (slot.tip === 'new' || slot.tip === 'inUse') && !slot.held
   }
-  if (session.tool === 'serological') return session.serological.state === 'new' && !session.serological.held
+  if (session.tool === 'serological') {
+    return (session.serological.state === 'new' || session.serological.state === 'inUse') && !session.serological.held
+  }
   if (session.tool === 'syringe') return session.syringe.state === 'new' && !session.syringe.held
   return false
 }
@@ -253,13 +293,24 @@ export function requestedUl(session: Session): number {
 
 export function aspirate(session: Session, input: AspirateInput): Session {
   if (!canAspirate(session)) {
-    const used = session.tool === 'pipette'
-      ? activePipette(session).tip === 'used'
+    const held = currentHeld(session)
+    const state = session.tool === 'pipette'
+      ? activePipette(session).tip
       : session.tool === 'serological'
-        ? session.serological.state === 'used'
-        : session.syringe.state === 'used'
-    return { ...session, message: used ? '工具已使用，请更换' : '请先装枪头或取新的工具' }
+        ? session.serological.state
+        : session.syringe.state
+    if (held) return { ...session, message: '工具里还有液体，请先排空' }
+    if (state === 'used') return { ...session, message: '工具已使用，请更换' }
+    return { ...session, message: '请先装枪头或取新的工具' }
   }
+
+  const currentMark = session.tool === 'pipette'
+    ? activePipette(session).mark
+    : session.tool === 'serological' ? session.serological.mark : null
+  if (currentMark && currentMark.solutionKey !== input.mark.solutionKey) {
+    return { ...session, message: '吸过其他溶液，请更换工具' }
+  }
+
   const requested = requestedUl(session)
   const actual = Math.min(requested, Math.max(0, input.availableUl))
   if (actual <= EPS) return { ...session, message: '源容器没有液体' }
@@ -269,6 +320,7 @@ export function aspirate(session: Session, input: AspirateInput): Session {
     reagentId: input.reagentId,
     contents: input.contents.map((part) => ({ ...part })),
     volumeUl: actual,
+    freshIntake: isFreshTool(session),
   }
   const message = actual < requested - EPS ? '源液不足，已取剩余量' : ''
   if (session.tool === 'pipette') {
@@ -276,13 +328,13 @@ export function aspirate(session: Session, input: AspirateInput): Session {
       ...session,
       pipettes: {
         ...session.pipettes,
-        [session.activePipetteId]: { ...activePipette(session), held },
+        [session.activePipetteId]: { ...activePipette(session), held, mark: input.mark },
       },
       message,
     }
   }
   if (session.tool === 'serological') {
-    return { ...session, serological: { ...session.serological, held }, message }
+    return { ...session, serological: { ...session.serological, held, mark: input.mark }, message }
   }
   if (session.tool === 'syringe') {
     return { ...session, syringe: { ...session.syringe, held }, message }
@@ -290,7 +342,7 @@ export function aspirate(session: Session, input: AspirateInput): Session {
   return session
 }
 
-/** 排液成功后扣减工具里的余量，并把工具标记为已使用。 */
+/** 排液成功后扣减工具里的余量。枪头/移液管进入「使用中」并记住溶液；注射器进入「已使用」。 */
 export function dispensed(session: Session, actualUl: number): Session {
   const left = Math.max(0, (currentHeld(session)?.volumeUl ?? 0) - actualUl)
   const held = left > EPS ? { ...currentHeld(session)!, volumeUl: left } : null
@@ -300,13 +352,13 @@ export function dispensed(session: Session, actualUl: number): Session {
       ...session,
       pipettes: {
         ...session.pipettes,
-        [session.activePipetteId]: { ...activePipette(session), tip: 'used', held },
+        [session.activePipetteId]: { ...activePipette(session), tip: 'inUse', held },
       },
       message,
     }
   }
   if (session.tool === 'serological') {
-    return { ...session, serological: { ...session.serological, state: 'used', held }, message }
+    return { ...session, serological: { ...session.serological, state: 'inUse', held }, message }
   }
   if (session.tool === 'syringe') {
     return { ...session, syringe: { ...session.syringe, state: 'used', filter: session.syringe.filter === 'new' ? 'used' : session.syringe.filter, held }, message }

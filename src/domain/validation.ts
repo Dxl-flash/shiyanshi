@@ -63,7 +63,9 @@ function checkToolAndFilter(
   if (toolId !== 'legacy-panel') {
     const tool = index.tools.get(toolId)
     if (!tool) return reject('BR-19', '未知的取液工具', warnings)
-    if (!freshTool && tool.bodySingleUse && isToolUsed(usage, toolId)) {
+    // 枪头和一次性移液管可以在同一种溶液内复用（D-73）；
+    // 注射器仍用一次即弃，复用被拒绝。
+    if (!freshTool && tool.bodySingleUse && tool.kind === 'syringe' && isToolUsed(usage, toolId)) {
       return reject('BR-13', '工具已使用，请更换', warnings)
     }
   }

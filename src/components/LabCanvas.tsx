@@ -3,6 +3,7 @@ import type { LabState } from '../types'
 import type { ContentPackIndex } from '../domain/types'
 import { ITEM_MAP } from '../data/items'
 import { hitTest, renderLab, wasteRect } from '../canvas/render'
+import { dockHit, type DockKey } from '../canvas/dock'
 import { equipmentBox, nearestSlot } from '../domain/layout'
 import { recordingFlag } from '../recorder/recordingFlag'
 import {
@@ -27,6 +28,7 @@ interface Props {
   onDispense: (uid: string) => void
   onDispenseWaste: () => void
   onDiscardTip: () => void
+  onDock: (key: DockKey) => void
   onPickPour: (uid: string) => void
   onPour: (sourceUid: string, targetUid: string, volumeUl: number) => void
   onRequestSeal: (uid: string) => void
@@ -54,7 +56,7 @@ const POUR_RATE_UL_PER_SEC = 2500
 export function LabCanvas({
   state, index, session, selectedUid, readOnly,
   onSelect, onDropItem, onMoveItem, onLoadDevice, onUnloadDevice,
-  onAspirate, onDispense, onDispenseWaste, onDiscardTip, onPickPour, onPour,
+  onAspirate, onDispense, onDispenseWaste, onDiscardTip, onDock, onPickPour, onPour,
   onRequestSeal, onRequestLabel, onRequestDiscard, onItemContextMenu, onSession, onRange, onNotice, onPointer,
   externalDragItem, canvasRef, playheadTime,
 }: Props) {
@@ -63,6 +65,7 @@ export function LabCanvas({
   const [dragPreview, setDragPreview] = useState<{ itemId: string; x: number; y: number } | null>(null)
   const [movePreview, setMovePreview] = useState<{ uid: string; x: number; y: number } | null>(null)
   const [hoverSlot, setHoverSlot] = useState<{ deviceUid: string; slotId: string } | null>(null)
+  const [hoverDock, setHoverDock] = useState<DockKey | null>(null)
   const [pourView, setPourView] = useState<PourState | null>(null)
   const draggingRef = useRef<{
     uid: string; dx: number; dy: number; startX: number; startY: number; moved: boolean
@@ -183,6 +186,7 @@ export function LabCanvas({
           movePreview: movePreviewRef.current ?? undefined,
           index,
           hoverSlot,
+          hoverDock,
           pour: pourView ? { sourceUid: pourView.sourceUid, targetUid: pourView.targetUid } : null,
         })
       }
@@ -193,7 +197,7 @@ export function LabCanvas({
       cancelAnimationFrame(raf)
       observer.disconnect()
     }
-  }, [canvasRef, index, hoverSlot, pourView])
+  }, [canvasRef, index, hoverSlot, hoverDock, pourView])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -286,6 +290,9 @@ export function LabCanvas({
     const active = document.activeElement
     if (active instanceof HTMLInputElement && active.closest('.floating-hint')) active.blur()
     const { x, y } = toLocal(e.clientX, e.clientY)
+    const size = canvasSize()
+    const dock = dockHit(size.width, size.height, x, y)
+    if (dock) { onDock(dock); return }
     const current = sessionRef.current
     if (current.tool !== 'select') {
       const uid = hitTest(stateRef.current, x, y)
@@ -305,6 +312,14 @@ export function LabCanvas({
 
   const onMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const { x, y } = toLocal(e.clientX, e.clientY)
+    const size = canvasSize()
+    const dock = dockHit(size.width, size.height, x, y)
+    setHoverDock(dock)
+    if (dock) {
+      // 鼠标移到取用点上时，保留上一次画布位置，避免提示框被卸载。
+      setHoverUid(null)
+      return
+    }
     onPointer({ x, y })
     setHoverUid(hitTest(stateRef.current, x, y))
     const dragging = draggingRef.current
@@ -439,14 +454,14 @@ export function LabCanvas({
         onMouseDown={onMouseDown}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
-        onMouseLeave={() => { cancelDrag(); setHoverUid(null) }}
+        onMouseLeave={() => { cancelDrag(); setHoverUid(null); setHoverDock(null) }}
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onMouseUpCapture={() => { if (pourActive) stopPour(true) }}
-        style={{ cursor: session.tool === 'select' ? 'default' : 'none' }}
+        style={{ cursor: hoverDock ? 'pointer' : session.tool === 'select' ? 'default' : 'none' }}
       />
       <div className="canvas-hint">
         {readOnly ? '回放查看中 · 只读' : '拖动器材移动 · 拖入摇床槽位 · 双击开合盖'}

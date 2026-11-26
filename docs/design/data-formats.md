@@ -1,6 +1,6 @@
 # 数据格式规范
 
-> 依据：spec v1.9 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节。
+> 依据：spec v1.10 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节。
 >
 > 性质：**下位规范**。只定义字段名、类型、单位、文件位置、版本和加载失败行为；业务规则、用户故事、验收标准以 spec 为准。与 spec 冲突时以 spec 为准。
 
@@ -78,7 +78,7 @@
 | `equipment` | array | 是 | 设备 |
 | `tools` | array | 是 | 取液工具本体 |
 | `consumables` | array | 是 | 一次性耗材（枪头、滤器等） |
-| `consumableBoxes` | array | 是 | 取用点（枪头盒、移液管盒、滤器盒） |
+| `consumableBoxes` | array | 是 | 取用点（枪头盒、移液管盒、滤器盒、注射器托盘） |
 
 ### 1.2 试剂模板
 
@@ -272,15 +272,17 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
   "consumableBoxes": [
     { "id": "tip-box", "name": "枪头盒", "providesId": "tip-universal", "providesKind": "consumable", "visual": "tipbox" },
     { "id": "pipette-box", "name": "移液管盒", "providesId": "serological-pipette", "providesKind": "tool", "visual": "pipetteBox" },
-    { "id": "filter-box", "name": "滤器盒", "providesId": "filter-025", "providesKind": "consumable", "visual": "filterBox" }
+    { "id": "filter-box", "name": "滤器盒", "providesId": "filter-025", "providesKind": "consumable", "visual": "filterBox" },
+    { "id": "syringe-tray", "name": "注射器托盘", "providesId": "syringe", "providesKind": "tool", "visual": "syringeTray" }
   ]
 }
 ```
 
 - 取用点只出现在器材库，不占台面、不能装液体、不能被弃去（spec 6.1）。
 - 点一次取一支全新的；耗材不计数（BR-14）。
-- 移液枪本体可重复使用；枪头一次性。移液管和注射器整支一次性（`bodySingleUse: true`）。
-- **枪头只有一种通用规格**：不区分量程、不标大小，3 支移液枪共用 `tip-universal`；器材库只有一个枪头盒，场景中只展示一种枪头外观（D-70）。
+- 移液枪本体可重复使用；枪头一次性，但可以反复吸取同一种溶液（D-73）。移液管整支一次性，也可以反复吸取同一种溶液；注射器整支一次性且用一次即弃。
+- **枪头只有一种通用规格**：不区分量程、不标大小，3 支移液枪共用 `tip-universal`；只有一个枪头盒，场景中只展示一种枪头外观（D-70）。
+- 取用点从第 3 步起以模型固定在操作台底部：枪头盒、移液管盒、滤器盒和注射器托盘（D-74）；模型不占台面、不能装液体、不能被弃去。
 
 ### 1.8 内容包校验规则
 
@@ -397,7 +399,7 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 
 - `ADD_LIQUID.volumeUl` 必须 > 0；0 或负数直接拒绝。
 - `sourceKind=stock` 时 `reagentId` 必须填；`sourceUid` 可省略，省略表示虚拟库存（第 2 步旧面板兼容路径，D-65）。`sourceKind=container` 时 `sourceUid` 必填，混合液由源容器的内容物按比例决定。
-- `freshTool` 记录「本次吸液用的是全新工具」；一次性用品的全新/已使用由它推导（D-53）。`toolId="legacy-panel"` 时忽略该字段，不产生一次性状态。
+- `freshTool` 记录「本次吸液是否使用全新工具/枪头」；枪头、移液管复用同一种溶液时为 `false`（D-73）。一次性用品的全新/使用中由它推导（D-53）；同一种溶液的判断由工具会话完成，不写入存档。`toolId="legacy-panel"` 时忽略该字段，不产生一次性状态。
 - `toolId` 对移液枪、移液管、注射器必填；面板路径也必须指定一支工具，不能凭空转移。唯一例外是第 2 步旧面板兼容路径的 `legacy-panel`。
 - `filterId`/`freshFilter` 只在注射器过滤时出现。
 - 动作数组的顺序就是步骤顺序；删除/恢复不改顺序，只改 `deleted`。

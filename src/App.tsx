@@ -10,6 +10,9 @@ import { ToolCursor } from './components/ToolCursor'
 import { StepDialogs, type DialogState } from './components/StepDialogs'
 import { labStore, useLabState, type StoreFeedback } from './engine/store'
 import { itemBounds } from './canvas/drawItems'
+import { dockLayout, type DockKey } from './canvas/dock'
+import { ITEM_MAP } from './data/items'
+import { mixHexColors } from './domain/color'
 import type { ItemInstance } from './types'
 import {
   activePipette,
@@ -24,6 +27,7 @@ import {
   selectTool,
   setRange,
   setToolVolume,
+  solutionSignature,
   takeFilter,
   takeSerological,
   takeSyringe,
@@ -89,6 +93,10 @@ export default function App() {
       timeline: () => labStore.timelineSteps(),
       cursor: () => labStore.getCursor(),
       place: (itemId: string, x: number, y: number) => labStore.place(itemId, x, y),
+      dock: () => {
+        const rect = canvasRef.current?.getBoundingClientRect()
+        return rect ? dockLayout(rect.width, rect.height) : []
+      },
     }
   }, [])
 
@@ -158,18 +166,40 @@ export default function App() {
     return Boolean(state.instances.find((item) => item.uid === instance.hostId)?.running)
   }
 
+  const markOf = (contents: { reagentId: string; volumeUl: number }[], fallback: string) => {
+    const names = contents
+      .filter((part) => part.volumeUl > 0)
+      .map((part) => ITEM_MAP[part.reagentId]?.shortName ?? part.reagentId)
+    const label = names.length > 0 ? [...new Set(names)].join(' + ') : fallback
+    const entries = contents
+      .filter((part) => part.volumeUl > 0)
+      .map((part) => {
+        const def = ITEM_MAP[part.reagentId]
+        return def ? { color: def.color, weight: Math.max(0.01, part.volumeUl) } : null
+      })
+      .filter((entry): entry is { color: string; weight: number } => entry !== null)
+    return {
+      solutionKey: solutionSignature(contents) || label,
+      solutionLabel: label,
+      solutionColor: entries.length > 0 ? mixHexColors(entries) : '#cfe6f2',
+    }
+  }
+
   const sourceInfo = (instance: ItemInstance) => {
     const defId = instance.defId
     const containerDef = defId ? index.containers.get(defId) : undefined
     if (!containerDef) return null
     if (containerDef.stock) {
       if (!containerDef.reagentId) return null
+      const contents = [{ reagentId: containerDef.reagentId, volumeUl: 1 }]
+      const label = index.reagents.get(containerDef.reagentId)?.shortName ?? containerDef.reagentId
       return {
         sourceKind: 'stock' as const,
         sourceUid: instance.uid,
         reagentId: containerDef.reagentId,
-        contents: [{ reagentId: containerDef.reagentId, volumeUl: 1 }],
+        contents,
         availableUl: Number.POSITIVE_INFINITY,
+        mark: markOf(contents, label),
       }
     }
     return {
@@ -177,6 +207,7 @@ export default function App() {
       sourceUid: instance.uid,
       contents: instance.contents,
       availableUl: instance.volumeUl,
+      mark: markOf(instance.contents, '液体'),
     }
   }
 
@@ -217,7 +248,7 @@ export default function App() {
       reagentId: held.reagentId,
       volumeUl: held.volumeUl,
       toolId: toolIdForSession(current),
-      freshTool: true,
+      freshTool: held.freshIntake,
       filterId: current.tool === 'syringe' && current.syringe.filter !== 'none' ? filter?.id : undefined,
       freshFilter: current.tool === 'syringe' && current.syringe.filter !== 'none',
     })
@@ -237,7 +268,7 @@ export default function App() {
       reagentId: held.reagentId,
       volumeUl: held.volumeUl,
       toolId: toolIdForSession(current),
-      freshTool: true,
+      freshTool: held.freshIntake,
       toWaste: true,
     })
     if (!result.ok) { notice(result.message ?? '操作被拒绝'); return }
@@ -294,10 +325,27 @@ export default function App() {
   }
 
   const onPipette = (id: string) => commitSession(selectPipette(sessionRef.current, id))
-  const onTakeTip = () => commitSession(takeTip(sessionRef.current))
-  const onTakeSerological = () => commitSession(takeSerological(sessionRef.current, index))
-  const onTakeSyringe = () => commitSession(takeSyringe(sessionRef.current, index))
-  const onTakeFilter = () => commitSession(takeFilter(sessionRef.current))
+  const onDock = (key: DockKey) => {
+    if (readOnly) return
+    const current = sessionRef.current
+    if (key === 'tip') {
+      commitSession(takeTip(selectTool(current, 'pipette')))
+      return
+    }
+    if (key === 'serological') {
+      commitSession(takeSerological(selectTool(current, 'serological'), index))
+      return
+    }
+    if (key === 'syringe') {
+      commitSession(takeSyringe(selectTool(current, 'syringe'), index))
+      return
+    }
+    if (current.tool !== 'syringe') {
+      notice('请先从操作台底部取一支注射器')
+      return
+    }
+    commitSession(takeFilter(current))
+  }
   const onRange = (value: number) => setSession(setRange(sessionRef.current, value, index))
   const onVolume = (value: number) => setSession(setToolVolume(sessionRef.current, value, index))
   const onDiscardTip = () => commitSession(discardTip(sessionRef.current))
@@ -342,10 +390,6 @@ export default function App() {
           disabled={readOnly}
           onTool={onTool}
           onPipette={onPipette}
-          onTakeTip={onTakeTip}
-          onTakeSerological={onTakeSerological}
-          onTakeSyringe={onTakeSyringe}
-          onTakeFilter={onTakeFilter}
         />
         <main className="stage">
           <LabCanvas
@@ -363,6 +407,7 @@ export default function App() {
             onDispense={onDispense}
             onDispenseWaste={onDispenseWaste}
             onDiscardTip={onDiscardTip}
+            onDock={onDock}
             onPickPour={onPickPour}
             onPour={onPour}
             onRequestSeal={requestSeal}

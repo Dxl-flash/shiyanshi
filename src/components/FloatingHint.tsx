@@ -33,7 +33,9 @@ export function FloatingHint({
     : toolLabel(session.tool)
 
   const tipText = session.tool === 'pipette'
-    ? pipette.tip === 'new' ? '新' : pipette.tip === 'used' ? '已使用' : '未装'
+    ? pipette.tip === 'new' ? '新'
+      : pipette.tip === 'inUse' ? `使用中 · ${pipette.mark?.solutionLabel ?? '溶液'}`
+        : pipette.tip === 'used' ? '已使用' : '未装'
     : ''
 
   const inputValue = session.tool === 'pipette'
@@ -73,7 +75,12 @@ export function FloatingHint({
         <div className="hint-line">枪头：{tipText} · 量程 {requestedUl(session)} μL</div>
       )}
       {session.tool === 'serological' && (
-        <div className="hint-line">移液管：{serological.state === 'new' ? '全新' : serological.state === 'used' ? '已使用' : '未取'} · 取液量 {formatVolume(serological.volumeUl)}</div>
+        <div className="hint-line">
+          移液管：{serological.state === 'new' ? '全新'
+            : serological.state === 'inUse' ? `使用中 · ${serological.mark?.solutionLabel ?? '溶液'}`
+              : serological.state === 'used' ? '已使用' : '未取'}
+          {' · '}取液量 {formatVolume(serological.volumeUl)}
+        </div>
       )}
       {session.tool === 'syringe' && (
         <div className="hint-line">

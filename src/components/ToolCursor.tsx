@@ -38,6 +38,9 @@ export function ToolCursor({ session, x, y }: Props) {
   const pipette = activePipette(session)
   const hasTip = session.tool !== 'pipette' || pipette.tip !== 'none'
   const tipUsed = session.tool === 'pipette' && pipette.tip === 'used'
+  const tipColor = color
+    ?? (session.tool === 'pipette' && pipette.tip === 'inUse' ? pipette.mark?.solutionColor : null)
+    ?? (session.tool === 'serological' && session.serological.state === 'inUse' ? session.serological.mark?.solutionColor : null)
 
   if (session.tool === 'pipette') {
     return (
@@ -51,9 +54,9 @@ export function ToolCursor({ session, x, y }: Props) {
         {hasTip ? (
           <div
             className={tipUsed ? 'grip-tip used' : 'grip-tip'}
-            style={color ? { background: color } : undefined}
+            style={tipColor ? { background: tipColor } : undefined}
           >
-            <span className="grip-liquid" style={color ? { background: color } : undefined} />
+            <span className="grip-liquid" style={tipColor ? { background: tipColor } : undefined} />
           </div>
         ) : (
           <div className="grip-tip empty" />
@@ -68,7 +71,7 @@ export function ToolCursor({ session, x, y }: Props) {
         <div className="sero-body">
           <div className="sero-bulb" />
           <div className="sero-tube">
-            <span className="sero-liquid" style={color ? { background: color } : undefined} />
+            <span className="sero-liquid" style={tipColor ? { background: tipColor } : undefined} />
           </div>
         </div>
       </div>

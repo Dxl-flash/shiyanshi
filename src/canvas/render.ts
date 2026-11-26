@@ -2,11 +2,13 @@ import type { LabState } from '../types'
 import type { ContentPackIndex } from '../domain/types'
 import { ITEM_MAP } from '../data/items'
 import { slotLayouts } from '../domain/layout'
+import { dockLayout, dockShelf, type DockKey } from './dock'
 import { drawItem, itemBounds } from './drawItems'
 import { roundedRect, type DrawContext } from './palette'
 
 export interface SceneOverlay {
   hoverSlot?: { deviceUid: string; slotId: string } | null
+  hoverDock?: DockKey | null
   pour?: { sourceUid: string; targetUid: string } | null
   index?: ContentPackIndex
 }
@@ -99,6 +101,68 @@ function drawLabelTag(ctx: CanvasRenderingContext2D, instance: LabState['instanc
   ctx.restore()
 }
 
+function drawDock(ctx: CanvasRenderingContext2D, width: number, height: number, hover: DockKey | null | undefined) {
+  const shelf = dockShelf(width, height)
+  if (shelf.w <= 0) return
+  ctx.save()
+  ctx.fillStyle = 'rgba(20, 38, 48, 0.72)'
+  ctx.strokeStyle = 'rgba(140, 185, 210, 0.22)'
+  ctx.lineWidth = 1
+  roundedRect(ctx, shelf.x, shelf.y, shelf.w, shelf.h, 10)
+  ctx.fill()
+  ctx.stroke()
+
+  for (const item of dockLayout(width, height)) {
+    const active = hover === item.key
+    ctx.fillStyle = active ? 'rgba(94, 196, 255, 0.12)' : 'rgba(255,255,255,0.025)'
+    roundedRect(ctx, item.x, item.y, item.w, item.h, 6)
+    ctx.fill()
+    if (active) {
+      ctx.strokeStyle = 'rgba(94, 196, 255, 0.7)'
+      ctx.stroke()
+    }
+    ctx.save()
+    ctx.translate(item.x, item.y)
+    if (item.key === 'tip') {
+      ctx.fillStyle = '#5b7589'; roundedRect(ctx, 5, 4, 68, 38, 4); ctx.fill()
+      ctx.fillStyle = '#3f5668'; roundedRect(ctx, 8, 8, 62, 30, 3); ctx.fill()
+      ctx.fillStyle = '#d6e7f0'
+      for (let row = 0; row < 3; row += 1) {
+        for (let col = 0; col < 7; col += 1) {
+          ctx.beginPath(); ctx.arc(15 + col * 8, 15 + row * 8, 2.1, 0, Math.PI * 2); ctx.fill()
+        }
+      }
+    } else if (item.key === 'serological') {
+      ctx.fillStyle = '#536d80'; roundedRect(ctx, 6, 5, 74, 36, 4); ctx.fill()
+      ctx.fillStyle = '#2f4553'; roundedRect(ctx, 9, 8, 68, 30, 3); ctx.fill()
+      for (let index = 0; index < 3; index += 1) {
+        const x = 20 + index * 22
+        ctx.fillStyle = 'rgba(210, 232, 246, .55)'
+        roundedRect(ctx, x, 11, 6, 24, 2); ctx.fill()
+        ctx.beginPath(); ctx.arc(x + 3, 11, 5, 0, Math.PI * 2); ctx.fill()
+      }
+    } else if (item.key === 'syringe') {
+      ctx.fillStyle = '#394f5e'; roundedRect(ctx, 4, 4, 56, 38, 5); ctx.fill()
+      ctx.fillStyle = 'rgba(210, 232, 246, .28)'; roundedRect(ctx, 12, 10, 40, 18, 3); ctx.fill()
+      ctx.fillStyle = '#cfdfe9'; roundedRect(ctx, 15, 12, 5, 14, 2); ctx.fill()
+      ctx.fillStyle = 'rgba(210, 232, 246, .8)'; roundedRect(ctx, 50, 18, 10, 3, 1); ctx.fill()
+    } else {
+      ctx.fillStyle = '#5a7a68'; roundedRect(ctx, 5, 5, 58, 36, 4); ctx.fill()
+      ctx.fillStyle = '#35513f'; roundedRect(ctx, 8, 8, 52, 30, 3); ctx.fill()
+      ctx.fillStyle = 'rgba(127, 227, 192, .6)'
+      for (let index = 0; index < 3; index += 1) {
+        ctx.beginPath(); ctx.arc(18 + index * 16, 23, 5, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+    ctx.restore()
+    ctx.fillStyle = active ? '#dff1ff' : 'rgba(200, 225, 240, 0.68)'
+    ctx.font = '10px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText(item.label, item.x + item.w / 2, item.y + item.h + 13)
+  }
+  ctx.restore()
+}
+
 function drawPourHint(
   ctx: CanvasRenderingContext2D,
   state: LabState,
@@ -187,6 +251,7 @@ export function renderLab(
     if (moved) drawOne(moved, movePreview.x, movePreview.y)
   }
 
+  drawDock(ctx, width, height, args.hoverDock)
   if (args.pour) drawPourHint(ctx, state, args.pour)
 
   if (dragPreview) {

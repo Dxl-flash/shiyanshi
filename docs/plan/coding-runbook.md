@@ -2,7 +2,7 @@
 
 > **给项目所有者看**：您不需要懂代码。这份手册告诉您：接下来按什么顺序开新对话、每次对新助手说什么、它应该交什么、您只需要检查什么。
 >
-> 依据：spec v1.9、`docs/plan/implementation-plan.md`、`docs/test/reports/step-1.md`、`step-2.md`、`step-3.md`。
+> 依据：spec v1.10、`docs/plan/implementation-plan.md`、`docs/test/reports/step-1.md`、`step-2.md`、`step-3.md`。
 >
 > 最后更新：2026-11-26。当前基线：**第 3 步可视化操作已完成，tag `step3-interaction`**。下一步是**窗口 4：第 4 步拟真画面**。最新提交号以 `git log -1` 为准；每完成一个窗口，请按第 15 节更新本手册的“当前状态”。
 

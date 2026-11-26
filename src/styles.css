@@ -100,6 +100,7 @@ button, input, select { font-family: inherit; }
 .tool-mini:disabled { opacity: .35; cursor: not-allowed; }
 .tip-dot { width: 6px; height: 6px; border-radius: 50%; background: transparent; border: 1px solid var(--muted); }
 .tip-dot.used { background: #e0a86a; border-color: #e0a86a; }
+.tip-dot.in-use { background: #7fe3c0; border-color: #7fe3c0; }
 .tool-consume {
   border: 1px solid var(--border); background: rgba(255,255,255,.03); color: var(--muted);
   border-radius: 6px; padding: 5px 2px; font-size: 10px; cursor: pointer;
