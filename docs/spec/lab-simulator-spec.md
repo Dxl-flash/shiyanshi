@@ -48,6 +48,7 @@
 | `docs/design/visual-style.md` | 比例尺、色板、光照、层序、基线截图清单 | 第 0 阶段初稿 |
 | `docs/design/equipment-dimensions.md` | P-08 器材真实尺寸与几何初值 | 已确认（P-08，2026-11-26） |
 | `docs/plan/implementation-plan.md` | 编码第 0–7 步的任务拆解与验收 | 第 0 阶段初稿，已评审 |
+| `docs/plan/coding-runbook.md` | 给项目所有者的分窗口操作手册：每步对助手说什么、检查什么 | 已完成 |
 | `docs/test/test-plan.md`、`docs/test/test-cases.md` | 测试计划、用例与 v0.1 特征测试基准 | 第 0 阶段初稿，已评审 |
 | `docs/test/reports/step-1.md` | 第 1 步技术验证报告、截图与待办 | 进行中，等视觉评审 |
 | `docs/rules/rules-guide.md` | 面向编写者的《反应规则编写指南》 | 初稿（US-54） |
@@ -1238,6 +1239,7 @@ flowchart LR
 3. **等用户评审视觉基线**（玻璃、液面、无色液体、125/5000 比例、标签与刻度）；反馈后只改 `spikes/render/`，不并入 `src/`。
 4. 补 S1-06 录制性能数据；S1-07 规则最小链路可选，若做只验证「加入→变色」。
 5. 第 1 步出口满足后打 tag `step1-spike`，进入第 2 步内核重构；第 3 步开工前按 P-02 补两页原型。
+6. 分窗口执行（每个模块单独对话、最后编码总检查、再进入测试）见 `docs/plan/coding-runbook.md`。
 
 ---
 
