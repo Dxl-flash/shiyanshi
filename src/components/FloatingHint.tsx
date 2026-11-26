@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { ContentPackIndex } from '../domain/types'
 import { formatVolume } from '../domain/units'
 import {
@@ -21,7 +23,6 @@ interface Props {
 export function FloatingHint({
   session, index, x, y, onRange, onVolume, onDiscardTip,
 }: Props) {
-  if (session.tool === 'select') return null
   const held = currentHeld(session)
   const pipette = activePipette(session)
   const pipetteDef = index.tools.get(pipette.id)
@@ -45,6 +46,25 @@ export function FloatingHint({
     ? pipetteDef?.rangeUl[1] ?? 1000
     : session.tool === 'serological' ? 10000 : 10000
   const canInput = session.tool === 'pipette' || session.tool === 'serological' || session.tool === 'syringe'
+  const [draft, setDraft] = useState(String(inputValue))
+
+  useEffect(() => {
+    setDraft(String(inputValue))
+  }, [inputValue, session.tool, session.activePipetteId])
+
+  const commit = () => {
+    const value = Number(draft)
+    if (Number.isFinite(value) && value > 0) {
+      flushSync(() => {
+        if (session.tool === 'pipette') onRange(value)
+        else onVolume(value)
+      })
+    } else {
+      setDraft(String(inputValue))
+    }
+  }
+
+  if (session.tool === 'select') return null
 
   return (
     <div className="floating-hint" style={{ left: x + 16, top: y + 16 }} role="status">
@@ -84,13 +104,11 @@ export function FloatingHint({
             type="number"
             min={inputMin}
             max={inputMax}
-            value={inputValue}
-            onChange={(e) => {
-              const value = Number(e.target.value)
-              if (Number.isFinite(value)) {
-                if (session.tool === 'pipette') onRange(value)
-                else onVolume(value)
-              }
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur() }
             }}
             aria-label={session.tool === 'pipette' ? '量程' : '取液量'}
           />

@@ -32,6 +32,7 @@ interface Props {
   onRequestSeal: (uid: string) => void
   onRequestLabel: (uid: string) => void
   onRequestDiscard: (uid: string) => void
+  onItemContextMenu: (uid: string, x: number, y: number) => void
   onSession: (session: Session) => void
   onRange: (valueUl: number) => void
   onNotice: (message: string) => void
@@ -54,7 +55,7 @@ export function LabCanvas({
   state, index, session, selectedUid, readOnly,
   onSelect, onDropItem, onMoveItem, onLoadDevice, onUnloadDevice,
   onAspirate, onDispense, onDispenseWaste, onDiscardTip, onPickPour, onPour,
-  onRequestSeal, onRequestLabel, onRequestDiscard, onSession, onRange, onNotice, onPointer,
+  onRequestSeal, onRequestLabel, onRequestDiscard, onItemContextMenu, onSession, onRange, onNotice, onPointer,
   externalDragItem, canvasRef, playheadTime,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -281,6 +282,9 @@ export function LabCanvas({
 
   const onMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (noticeIfReadOnly()) return
+    // 提示框里的输入框失焦时才提交；先让它失焦，再按新值吸液/排液。
+    const active = document.activeElement
+    if (active instanceof HTMLInputElement && active.closest('.floating-hint')) active.blur()
     const { x, y } = toLocal(e.clientX, e.clientY)
     const current = sessionRef.current
     if (current.tool !== 'select') {
@@ -396,6 +400,16 @@ export function LabCanvas({
     if (uid) onRequestSeal(uid)
   }
 
+  const onContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (readOnlyRef.current) return
+    const { x, y } = toLocal(e.clientX, e.clientY)
+    const uid = hitTest(stateRef.current, x, y)
+    if (!uid) return
+    e.preventDefault()
+    onSelect(uid)
+    onItemContextMenu(uid, e.clientX, e.clientY)
+  }
+
   const onDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
     if (!externalDragItem) return
     e.preventDefault()
@@ -425,12 +439,14 @@ export function LabCanvas({
         onMouseDown={onMouseDown}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
-        onMouseLeave={() => { cancelDrag(); setHoverUid(null); onPointer(null) }}
+        onMouseLeave={() => { cancelDrag(); setHoverUid(null) }}
         onDoubleClick={onDoubleClick}
+        onContextMenu={onContextMenu}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onMouseUpCapture={() => { if (pourActive) stopPour(true) }}
+        style={{ cursor: session.tool === 'select' ? 'default' : 'none' }}
       />
       <div className="canvas-hint">
         {readOnly ? '回放查看中 · 只读' : '拖动器材移动 · 拖入摇床槽位 · 双击开合盖'}

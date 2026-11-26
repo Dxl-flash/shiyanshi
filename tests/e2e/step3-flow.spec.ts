@@ -164,6 +164,30 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   expect(all.some((action) => action.type === 'STOP_DEVICE')).toBe(true)
 })
 
+test('浮动提示：输入框可点击输入，退枪头按钮可用，工具模型跟随鼠标', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
+  const box = await canvasBox(page)
+  await page.mouse.move(box.x + 300, box.y + 300)
+
+  // 工具模型与提示都要出现。
+  await expect(page.locator('.tool-cursor')).toHaveCount(1)
+  await expect(page.locator('.floating-hint')).toBeVisible()
+
+  // 直接点输入框并输入，而不是只能滚轮。
+  const input = page.getByLabel('量程')
+  await input.click()
+  await input.fill('250')
+  await input.press('Enter')
+  await expect(page.locator('.floating-hint')).toContainText('量程 250 μL')
+
+  // 退枪头按钮可点。
+  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await page.locator('.floating-hint').getByRole('button', { name: '退枪头' }).click()
+  await expect(page.locator('.floating-hint')).toContainText('枪头：未装')
+})
+
 test('一次性枪头：用过不能直接再吸，换新后可继续', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
@@ -315,6 +339,36 @@ test('弃去区：有内容物时二次确认，确认后实例移除', async ({
   await page.locator('.modal').getByRole('button', { name: '弃去' }).click()
   expect(await instances(page)).toHaveLength(0)
   await expect(page.locator('.step-label', { hasText: '丢弃' })).toBeVisible()
+})
+
+test('右键菜单：开合盖、贴标签、弃去', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  const box = await canvasBox(page)
+  const flask = (await instances(page))[0]
+  const x = box.x + flask.x + 37
+  const y = box.y + flask.y + 48
+
+  await page.mouse.click(x, y, { button: 'right' })
+  await expect(page.locator('.context-menu')).toBeVisible()
+  await page.locator('.context-menu').getByRole('button', { name: '贴标签' }).click()
+  await page.locator('#label-text').fill('右键标签')
+  await page.getByRole('button', { name: '确定' }).click()
+  expect((await instances(page))[0].label).toBe('右键标签')
+
+  await page.mouse.click(x, y, { button: 'right' })
+  await page.locator('.context-menu').getByRole('button', { name: '盖盖' }).click()
+  await page.getByRole('button', { name: '确定' }).click()
+  expect((await instances(page))[0].capped).toBe(true)
+
+  await page.mouse.click(x, y, { button: 'right' })
+  await page.locator('.context-menu').getByRole('button', { name: '开盖' }).click()
+  expect((await instances(page))[0].capped).toBe(false)
+
+  await page.mouse.click(x, y, { button: 'right' })
+  await page.locator('.context-menu').getByRole('button', { name: '弃去' }).click()
+  await page.locator('.modal').getByRole('button', { name: '弃去' }).click()
+  expect(await instances(page)).toHaveLength(0)
 })
 
 test('时间线：删除、恢复、回放查看、从这里继续', async ({ page }) => {

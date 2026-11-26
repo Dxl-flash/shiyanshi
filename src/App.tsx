@@ -6,6 +6,7 @@ import { Inspector } from './components/Inspector'
 import { Timeline } from './components/Timeline'
 import { ToolBar } from './components/ToolRail'
 import { FloatingHint } from './components/FloatingHint'
+import { ToolCursor } from './components/ToolCursor'
 import { StepDialogs, type DialogState } from './components/StepDialogs'
 import { labStore, useLabState, type StoreFeedback } from './engine/store'
 import { itemBounds } from './canvas/drawItems'
@@ -45,6 +46,7 @@ export default function App() {
   const [session, setSession] = useState<Session>(() => createSession(index))
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
+  const [contextMenu, setContextMenu] = useState<{ uid: string; x: number; y: number } | null>(null)
   const [message, setMessage] = useState('')
   const [replayStep, setReplayStep] = useState<number | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -287,6 +289,7 @@ export default function App() {
 
   const onTool = (tool: ToolId) => {
     if (readOnly) return
+    setContextMenu(null)
     setSession(selectTool(sessionRef.current, tool))
   }
 
@@ -311,11 +314,17 @@ export default function App() {
     setPlayheadTime(labStore.getCursor() * 1000)
   }
 
-  const hintPoint = pointer && canvasRef.current
+  const cursorPoint = pointer && canvasRef.current
     ? (() => {
         const rect = canvasRef.current.getBoundingClientRect()
         return { x: rect.left + pointer.x, y: rect.top + pointer.y }
       })()
+    : null
+  const hintPoint = cursorPoint
+    ? {
+        x: Math.min(cursorPoint.x + 16, window.innerWidth - 240),
+        y: Math.min(cursorPoint.y + 16, window.innerHeight - 250),
+      }
     : null
 
   return (
@@ -359,6 +368,7 @@ export default function App() {
             onRequestSeal={requestSeal}
             onRequestLabel={requestLabel}
             onRequestDiscard={requestDiscard}
+            onItemContextMenu={(uid, x, y) => setContextMenu({ uid, x, y })}
             onSession={setSession}
             onRange={onRange}
             onNotice={notice}
@@ -373,16 +383,19 @@ export default function App() {
               <button className="btn tiny primary" onClick={exitReplay}>退出回放</button>
             </div>
           )}
-          {hintPoint && !readOnly && session.tool !== 'select' && !dialog && (
-            <FloatingHint
-              session={session}
-              index={index}
-              x={hintPoint.x}
-              y={hintPoint.y}
-              onRange={onRange}
-              onVolume={onVolume}
-              onDiscardTip={onDiscardTip}
-            />
+          {hintPoint && cursorPoint && !readOnly && session.tool !== 'select' && !dialog && (
+            <>
+              <ToolCursor session={session} x={cursorPoint.x} y={cursorPoint.y} />
+              <FloatingHint
+                session={session}
+                index={index}
+                x={hintPoint.x}
+                y={hintPoint.y}
+                onRange={onRange}
+                onVolume={onVolume}
+                onDiscardTip={onDiscardTip}
+              />
+            </>
           )}
           <div className="time-slider">
             <span>回放位置</span>
@@ -428,6 +441,34 @@ export default function App() {
         onWait={(durationSec, text) => { apply(labStore.waitNote(durationSec, text)); setDialog(null) }}
         onDiscard={(uid) => { apply(labStore.remove(uid)); setDialog(null); setSelectedUid(null) }}
       />
+      {contextMenu && (() => {
+        const item = state.instances.find((entry) => entry.uid === contextMenu.uid)
+        const def = item?.defId ? index.containers.get(item.defId) : undefined
+        if (!item) return null
+        return (
+          <>
+            <div className="context-backdrop" onClick={() => setContextMenu(null)} />
+            <div
+              className="context-menu"
+              style={{
+                left: Math.min(contextMenu.x, window.innerWidth - 170),
+                top: Math.min(contextMenu.y, window.innerHeight - 150),
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {def && (
+                <>
+                  <button onClick={() => { requestSeal(item.uid); setContextMenu(null) }}>
+                    {item.capped ? '开盖' : '盖盖'}
+                  </button>
+                  <button onClick={() => { requestLabel(item.uid); setContextMenu(null) }}>贴标签</button>
+                </>
+              )}
+              <button onClick={() => { requestDiscard(item.uid); setContextMenu(null) }}>弃去</button>
+            </div>
+          </>
+        )
+      })()}
       {message && <div className="toast">{message}</div>}
     </div>
   )

@@ -238,4 +238,4 @@
 | 2026-11-26 | 第 2 步完成：3 处缺陷、Part C 特征测试、领域层、命令与状态机、存档 v2 与 v1 迁移、旧界面切新入口；124 条单元测试、13 条端到端通过；tag `step2-core`；报告见 `docs/test/reports/step-2.md` |
 | 2026-11-26 | 窗口 2：补 `docs/prototype/pipette-flow.html`、`timeline-delete.html`；两页只做外观与交互流转，待用户确认后进入第 3 步 |
 | 2026-11-26 | P-02 两页经用户确认（D-71）；枪头统一为一种通用规格（D-70），spec 升 v1.7，`data-formats.md`、`test-cases.md` 同步；spec 中过时的第 2 步状态描述已修正 |
-| 2026-11-26 | 第 3 步完成：补齐 `LABEL` 动作（D-72，spec v1.8）；8 个工具、三种取液工具与滤器、倾倒、封口贴标、设备槽位、弃去区、时间线菜单、浮动提示与 Esc 回滚全部落地；单元 150 条、端到端 20 条通过；tag `step3-interaction`；报告见 `docs/test/reports/step-3.md` |
+| 2026-11-26 | 第 3 步完成：补齐 `LABEL` 动作（D-72，spec v1.8）；8 个工具、三种取液工具与滤器、倾倒、封口贴标、设备槽位、弃去区、时间线菜单、浮动提示与 Esc 回滚全部落地；单元 150 条、端到端 22 条通过；tag `step3-interaction`；报告见 `docs/test/reports/step-3.md` |
