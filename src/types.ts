@@ -72,6 +72,12 @@ export interface ItemInstance {
   params: Record<string, number>
   hostId: string | null
   running?: boolean
+  /** 第 3 步视图字段：内容包定义 id、标签、封口类型、设备槽位。 */
+  defId?: string
+  label?: string
+  labelColor?: string
+  sealId?: string | null
+  slotId?: string | null
 }
 
 export interface LabState {

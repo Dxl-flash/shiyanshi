@@ -44,6 +44,8 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
   const [query, setQuery] = useState('')
 
   const filtered = useMemo(() => ITEMS.filter((item) => {
+    // 第 3 步起，移液枪和枪头盒从左侧工具条 / 取用点进入，不再作为台面器材拖放。
+    if (item.visual === 'pipette' || item.visual === 'tipbox') return false
     const matchCategory = category === 'all' || item.category === category
     const q = query.trim().toLowerCase()
     const matchQuery = !q || item.name.toLowerCase().includes(q) || item.shortName.toLowerCase().includes(q)

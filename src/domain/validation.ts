@@ -107,6 +107,17 @@ export function validateCommand(
       return { rejection: null, warnings }
     }
 
+    case 'LABEL': {
+      const instance = findInstance(state, command.uid)
+      if (!isContainer(index, instance)) return reject('BR-04', '只有容器可以贴标签')
+      if (lockedByRunningDevice(state, instance!)) return reject('BR-05', '设备运行中，请先停止')
+      if (typeof command.text !== 'string') return reject('BR-01', '标签文字不合法')
+      if (command.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(command.color)) {
+        return reject('BR-01', '标签颜色不合法')
+      }
+      return { rejection: null, warnings }
+    }
+
     case 'ADD_LIQUID': {
       if (!isValidVolume(command.volumeUl)) return reject('BR-01', '体积必须大于 0')
 

@@ -1,0 +1,353 @@
+import { expect, test, type Page } from '@playwright/test'
+
+interface ViewInstance {
+  uid: string
+  itemId: string
+  x: number
+  y: number
+  volumeUl: number
+  hostId: string | null
+  slotId: string | null
+  capped: boolean
+  sealId: string | null
+  label?: string
+  running?: boolean
+}
+
+async function ready(page: Page) {
+  await page.goto('/')
+  await expect(page.getByText('虚拟生物实验台')).toBeVisible()
+  await page.waitForFunction(() => Boolean((window as unknown as { __labTest?: unknown }).__labTest))
+}
+
+async function instances(page: Page): Promise<ViewInstance[]> {
+  return page.evaluate(() => (window as unknown as {
+    __labTest: { instances: () => ViewInstance[] }
+  }).__labTest.instances())
+}
+
+async function actions(page: Page) {
+  return page.evaluate(() => (window as unknown as {
+    __labTest: { actions: () => { type: string; targetUid?: string; payload: Record<string, unknown> }[] }
+  }).__labTest.actions())
+}
+
+async function place(page: Page, itemId: string, x: number, y: number) {
+  await page.evaluate(({ itemId, x, y }) => (window as unknown as {
+    __labTest: { place: (id: string, x: number, y: number) => string }
+  }).__labTest.place(itemId, x, y), { itemId, x, y })
+}
+
+async function canvasBox(page: Page) {
+  const box = await page.locator('canvas').boundingBox()
+  expect(box).not.toBeNull()
+  return box!
+}
+
+const CENTER: Record<string, { dx: number; dy: number }> = {
+  'flask-250': { dx: 37, dy: 48 },
+  'lb-broth': { dx: 26, dy: 44 },
+  ampicillin: { dx: 26, dy: 44 },
+  shaker: { dx: 150, dy: 90 },
+  'wellplate-96': { dx: 49, dy: 32 },
+}
+
+async function clickItem(page: Page, itemId: string) {
+  const list = await instances(page)
+  const item = [...list].reverse().find((entry) => entry.itemId === itemId)
+  expect(item, `没有找到 ${itemId}`).toBeTruthy()
+  await clickUid(page, item!.uid, itemId)
+}
+
+async function clickUid(page: Page, uid: string, itemId: string) {
+  const item = (await instances(page)).find((entry) => entry.uid === uid)
+  expect(item, `没有找到 ${uid}`).toBeTruthy()
+  const box = await canvasBox(page)
+  const center = CENTER[itemId] ?? { dx: 30, dy: 40 }
+  await page.mouse.click(box.x + item!.x + center.dx, box.y + item!.y + center.dy)
+}
+
+async function clickWaste(page: Page) {
+  const box = await canvasBox(page)
+  await page.mouse.click(box.x + box.width - 89, box.y + box.height - 74)
+}
+
+test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page }) => {
+  test.setTimeout(120_000)
+  await ready(page)
+  await place(page, 'flask-250', 120, 180)
+  await place(page, 'lb-broth', 300, 180)
+  await place(page, 'ampicillin', 430, 180)
+  await place(page, 'shaker', 700, 150)
+
+  // 移液枪：装新枪头。
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
+  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+
+  // 25 次 1 mL：吸液 → 排入摇瓶 → 弃枪头 → 换新枪头。
+  for (let index = 0; index < 25; index += 1) {
+    await clickItem(page, 'lb-broth')
+    await clickItem(page, 'flask-250')
+    await clickWaste(page)
+    await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  }
+  let flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
+  expect(flask.volumeUl).toBe(25_000)
+
+  // 换 250 μL 量程，加抗生素。
+  const box = await canvasBox(page)
+  await page.mouse.move(box.x + 200, box.y + 420)
+  await page.getByLabel('量程').fill('250')
+  await clickItem(page, 'ampicillin')
+  await clickItem(page, 'flask-250')
+  flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
+  expect(flask.volumeUl).toBe(25_250)
+
+  // 贴标签。
+  await page.locator('.toolrail-list').getByRole('button', { name: '标签' }).click()
+  await clickItem(page, 'flask-250')
+  await page.locator('#label-text').fill('实验组1')
+  await page.getByRole('button', { name: '确定' }).click()
+  flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
+  expect(flask.label).toBe('实验组1')
+
+  // 盖透气膜。
+  await page.locator('.toolrail-list').getByRole('button', { name: '开盖' }).click()
+  await clickItem(page, 'flask-250')
+  await page.locator('#seal-select').selectOption('vent-membrane')
+  await page.getByRole('button', { name: '确定' }).click()
+  flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
+  expect(flask.capped).toBe(true)
+  expect(flask.sealId).toBe('vent-membrane')
+
+  // 拖入摇床槽位。
+  await page.locator('.toolrail-list').getByRole('button', { name: '选择' }).click()
+  const shaker = (await instances(page)).find((item) => item.itemId === 'shaker')!
+  flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
+  const slotCenter = { x: shaker.x + 8 + 42, y: shaker.y + 8 + 21 }
+  const start = { x: flask.x + 37, y: flask.y + 48 }
+  await page.mouse.move(box.x + start.x, box.y + start.y)
+  await page.mouse.down()
+  await page.mouse.move(
+    box.x + slotCenter.x + (start.x - flask.x),
+    box.y + slotCenter.y + (start.y - flask.y),
+    { steps: 10 },
+  )
+  await page.mouse.up()
+  flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
+  expect(flask.hostId).toBe(shaker.uid)
+  expect(flask.slotId).toBe('1')
+
+  // 启动、加等待说明、停止。
+  await page.mouse.click(box.x + shaker.x + 150, box.y + shaker.y + 90)
+  await expect(page.locator('.selected-name')).toHaveText('恒温摇床')
+  await page.getByRole('button', { name: '启动' }).click()
+  let device = (await instances(page)).find((item) => item.itemId === 'shaker')!
+  expect(device.running).toBe(true)
+
+  await page.getByRole('button', { name: '添加等待说明' }).click()
+  await page.locator('#wait-amount').fill('12')
+  await page.getByLabel('时长单位').selectOption('3600')
+  await page.locator('#wait-text').fill('37 ℃ 摇床培养')
+  await page.getByRole('button', { name: '确定' }).click()
+  await expect(page.locator('.step-label', { hasText: '等待 12 小时' })).toBeVisible()
+
+  await page.getByRole('button', { name: '停止' }).click()
+  device = (await instances(page)).find((item) => item.itemId === 'shaker')!
+  expect(device.running).toBe(false)
+
+  const all = await actions(page)
+  expect(all.filter((action) => action.type === 'ADD_LIQUID')).toHaveLength(26)
+  expect(all.some((action) => action.type === 'LABEL')).toBe(true)
+  expect(all.some((action) => action.type === 'LOAD_DEVICE')).toBe(true)
+  expect(all.some((action) => action.type === 'START_DEVICE')).toBe(true)
+  expect(all.some((action) => action.type === 'STOP_DEVICE')).toBe(true)
+})
+
+test('一次性枪头：用过不能直接再吸，换新后可继续', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  await place(page, 'lb-broth', 330, 200)
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
+  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+
+  await clickItem(page, 'lb-broth')
+  await clickItem(page, 'flask-250')
+  await clickItem(page, 'lb-broth')
+  await expect(page.locator('.toast')).toContainText('已使用')
+
+  await clickWaste(page)
+  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickItem(page, 'lb-broth')
+  const box = await canvasBox(page)
+  await page.mouse.move(box.x + 200, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('内含')
+})
+
+test('移液管、注射器与滤器：取液量在提示里输入，滤器随注射器一起作废', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 120, 180)
+  await place(page, 'flask-250', 420, 180)
+  const box = await canvasBox(page)
+  let list = await instances(page)
+  const source = list[0]
+  const target = list[1]
+
+  await clickUid(page, source.uid, 'flask-250')
+  await page.getByLabel('体积').fill('10')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  // 移液管：0.1–10 mL，默认 1 mL。
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
+  await page.locator('.tool-consume').filter({ hasText: '移液管盒' }).click()
+  await page.mouse.move(box.x + 200, box.y + 420)
+  await page.getByLabel('取液量').fill('2500')
+  await clickUid(page, source.uid, 'flask-250')
+  await clickUid(page, target.uid, 'flask-250')
+  list = await instances(page)
+  expect(list.find((item) => item.uid === source.uid)!.volumeUl).toBe(7_500)
+  expect(list.find((item) => item.uid === target.uid)!.volumeUl).toBe(2_500)
+  await clickUid(page, source.uid, 'flask-250')
+  await expect(page.locator('.toast')).toContainText('已使用')
+
+  // 注射器：1–10 mL，装滤器后推出 3 mL。
+  await page.locator('.toolrail-list').getByRole('button', { name: '注射器' }).click()
+  await page.locator('.tool-consume').filter({ hasText: '注射器' }).click()
+  await page.locator('.tool-consume').filter({ hasText: '滤器盒' }).click()
+  await page.mouse.move(box.x + 200, box.y + 420)
+  await page.getByLabel('取液量').fill('3000')
+  await clickUid(page, source.uid, 'flask-250')
+  await clickUid(page, target.uid, 'flask-250')
+  list = await instances(page)
+  expect(list.find((item) => item.uid === source.uid)!.volumeUl).toBe(4_500)
+  expect(list.find((item) => item.uid === target.uid)!.volumeUl).toBe(5_500)
+  const lastAdd = (await actions(page)).filter((action) => action.type === 'ADD_LIQUID').at(-1)!
+  expect(lastAdd.payload.filterId).toBe('filter-025')
+  await clickUid(page, source.uid, 'flask-250')
+  await expect(page.locator('.toast')).toContainText('已使用')
+})
+
+test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  await place(page, 'flask-250', 380, 200)
+
+  // 先用面板给 A 加 20 mL（精确输入路径仍保留）。
+  const box = await canvasBox(page)
+  const first = (await instances(page))[0]
+  await page.mouse.click(box.x + first.x + 37, box.y + first.y + 48)
+  await page.getByLabel('体积').fill('20')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  await page.locator('.toolrail-list').getByRole('button', { name: '倾倒' }).click()
+  const second = (await instances(page))[1]
+  await clickUid(page, first.uid, 'flask-250')
+  await page.mouse.move(box.x + second.x + 37, box.y + second.y + 48)
+  await page.mouse.down()
+  await page.waitForTimeout(1200)
+  await page.mouse.up()
+
+  const list = await instances(page)
+  const a = list.find((item) => item.uid === first.uid)!
+  const b = list.find((item) => item.uid === second.uid)!
+  expect(a.volumeUl).toBeLessThan(20_000)
+  expect(b.volumeUl).toBeGreaterThan(0)
+  expect(a.volumeUl + b.volumeUl).toBe(20_000)
+  const all = await actions(page)
+  expect(all.filter((action) => action.type === 'POUR')).toHaveLength(1)
+})
+
+test('连续排液与 Esc 取消：放不下的留在工具里，取消不改变源', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 120, 180)
+  await place(page, 'wellplate-96', 300, 320)
+  await place(page, 'flask-250', 520, 180)
+
+  const box = await canvasBox(page)
+  const list = await instances(page)
+  const source = list.find((item) => item.x === 120 && item.itemId === 'flask-250')!
+  const plate = list.find((item) => item.itemId === 'wellplate-96')!
+  const other = list.find((item) => item.x === 520 && item.itemId === 'flask-250')!
+
+  // 给源加 10 mL（面板精确输入）。
+  await clickUid(page, source.uid, 'flask-250')
+  await page.getByLabel('体积').fill('10')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
+  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickUid(page, source.uid, 'flask-250')
+  await clickUid(page, plate.uid, 'wellplate-96')
+
+  let after = await instances(page)
+  expect(after.find((item) => item.uid === source.uid)!.volumeUl).toBe(9_800)
+  expect(after.find((item) => item.uid === plate.uid)!.volumeUl).toBe(200)
+
+  await clickUid(page, other.uid, 'flask-250')
+  after = await instances(page)
+  expect(after.find((item) => item.uid === source.uid)!.volumeUl).toBe(9_000)
+  expect(after.find((item) => item.uid === other.uid)!.volumeUl).toBe(800)
+
+  const beforeCancel = (await actions(page)).length
+  await clickWaste(page)
+  await page.locator('.tool-consume').filter({ hasText: '枪头盒' }).click()
+  await clickUid(page, source.uid, 'flask-250')
+  await page.keyboard.press('Escape')
+  after = await instances(page)
+  expect(after.find((item) => item.uid === source.uid)!.volumeUl).toBe(9_000)
+  expect((await actions(page)).length).toBe(beforeCancel)
+  expect(box).toBeTruthy()
+})
+
+test('弃去区：有内容物时二次确认，确认后实例移除', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  const box = await canvasBox(page)
+  const flask = (await instances(page))[0]
+  await page.mouse.click(box.x + flask.x + 37, box.y + flask.y + 48)
+  await page.getByLabel('体积').fill('5')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  await page.locator('.toolrail-list').getByRole('button', { name: '弃去' }).click()
+  await clickUid(page, flask.uid, 'flask-250')
+  await expect(page.locator('.modal-title')).toHaveText('弃去器材')
+  await expect(page.locator('.modal-desc')).toContainText('5 mL')
+  await page.locator('.modal').getByRole('button', { name: '弃去' }).click()
+  expect(await instances(page)).toHaveLength(0)
+  await expect(page.locator('.step-label', { hasText: '丢弃' })).toBeVisible()
+})
+
+test('时间线：删除、恢复、回放查看、从这里继续', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  const box = await canvasBox(page)
+  const flask = (await instances(page))[0]
+  await page.mouse.click(box.x + flask.x + 37, box.y + flask.y + 48)
+  await page.getByLabel('体积').fill('10')
+  await page.getByRole('button', { name: '加入' }).click()
+  await page.getByRole('button', { name: '记录' }).click()
+
+  // 第 0 个是「初始状态」，第 1 步放置，第 2 步加液，第 3 步观察。
+  await page.locator('.step-chip').nth(2).hover()
+  await page.getByRole('button', { name: '删除此步' }).click()
+  await expect(page.locator('.step-chip').nth(2)).toHaveClass(/deleted/)
+  expect((await instances(page))[0].volumeUl).toBe(0)
+
+  await page.locator('.step-chip').nth(2).hover()
+  await page.getByRole('button', { name: '恢复此步' }).click()
+  await expect(page.locator('.step-chip').nth(2)).not.toHaveClass(/deleted/)
+  expect((await instances(page))[0].volumeUl).toBe(10_000)
+
+  await page.locator('.step-chip').nth(2).hover()
+  await page.getByRole('button', { name: '回放查看' }).click()
+  await expect(page.locator('.replay-banner')).toContainText('回放查看')
+  await page.getByRole('button', { name: '退出回放' }).click()
+  await expect(page.locator('.replay-banner')).toHaveCount(0)
+
+  const before = await actions(page)
+  await page.locator('.step-chip').nth(1).hover()
+  await page.getByRole('button', { name: '从这里继续' }).click()
+  expect((await actions(page)).length).toBe(1)
+  await page.getByRole('button', { name: '撤销' }).click()
+  expect((await actions(page)).length).toBe(before.length)
+})

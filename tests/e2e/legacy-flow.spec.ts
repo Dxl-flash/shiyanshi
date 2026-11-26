@@ -31,8 +31,10 @@ test('旧界面：放置 → 加液 → 盖盖 → 等待 → 观察 → 震荡'
   await expect(page.locator('.step-label', { hasText: '加 10 mL LB培养基' })).toBeVisible()
   await expect(page.locator('.prop', { hasText: '液面' })).toContainText('10 mL')
 
-  // 盖盖。
+  // 盖盖：首次封口要选封口类型（第 3 步起）。
   await page.getByRole('button', { name: '盖盖' }).click()
+  await expect(page.locator('.modal-title')).toHaveText('选择封口类型')
+  await page.getByRole('button', { name: '确定' }).click()
   await expect(page.locator('.step-label', { hasText: '盖盖' })).toBeVisible()
 
   // 等待。
@@ -45,18 +47,29 @@ test('旧界面：放置 → 加液 → 盖盖 → 等待 → 观察 → 震荡'
   await page.getByRole('button', { name: '记录' }).click()
   await expect(page.locator('.step-label', { hasText: '观察 · 有气泡' })).toBeVisible()
 
-  // 放置摇床，选中后点「震荡」；仍按旧行为自动抓第一个容器。
+  // 第 3 步起，设备不再用「震荡」按钮，而是把容器拖进槽位后启动。
   await page.locator('.item-name').filter({ hasText: /^摇床$/ }).first().dblclick()
-  await page.mouse.click(box.x + 230, box.y + 120)
+  const placed = await page.evaluate(() => (window as unknown as {
+    __labTest: { instances: () => { itemId: string; x: number; y: number }[] }
+  }).__labTest.instances())
+  const flask = placed.find((item) => item.itemId === 'flask-250')!
+  const shaker = placed.find((item) => item.itemId === 'shaker')!
+  await page.mouse.move(box.x + flask.x + 37, box.y + flask.y + 48)
+  await page.mouse.down()
+  await page.mouse.move(box.x + shaker.x + 140, box.y + shaker.y + 77, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.locator('.step-label', { hasText: '装入设备' })).toBeVisible()
+
+  await page.mouse.click(box.x + shaker.x + 145, box.y + shaker.y + 85)
   await expect(page.locator('.selected-name')).toHaveText('恒温摇床')
-  await page.getByRole('button', { name: '震荡' }).click()
-  await expect(page.locator('.step-label', { hasText: '震荡' })).toBeVisible()
+  await page.getByRole('button', { name: '启动' }).click()
+  await expect(page.locator('.step-label', { hasText: '启动设备' })).toBeVisible()
 
   // 撤销/重做仍然可用；时间线上的「总步数」不变，光标位置变化。
   await page.getByRole('button', { name: '撤销' }).click()
-  await expect(page.locator('.time-slider .mono')).toHaveText('6 / 7')
+  await expect(page.locator('.time-slider .mono')).toHaveText('7 / 8')
   await page.getByRole('button', { name: '重做' }).click()
-  await expect(page.locator('.time-slider .mono')).toHaveText('7 / 7')
+  await expect(page.locator('.time-slider .mono')).toHaveText('8 / 8')
 
   expect(errors).toEqual([])
 })

@@ -1,7 +1,19 @@
 import type { LabState } from '../types'
+import type { ContentPackIndex } from '../domain/types'
 import { ITEM_MAP } from '../data/items'
-import { drawItem } from './drawItems'
+import { slotLayouts } from '../domain/layout'
+import { drawItem, itemBounds } from './drawItems'
 import { roundedRect, type DrawContext } from './palette'
+
+export interface SceneOverlay {
+  hoverSlot?: { deviceUid: string; slotId: string } | null
+  pour?: { sourceUid: string; targetUid: string } | null
+  index?: ContentPackIndex
+}
+
+export function wasteRect(width: number, height: number): { x: number; y: number; w: number; h: number } {
+  return { x: Math.max(20, width - 148), y: Math.max(20, height - 118), w: 118, h: 88 }
+}
 
 function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const bg = ctx.createLinearGradient(0, 0, 0, h)
@@ -49,21 +61,108 @@ function isDeviceRunning(state: LabState, uid: string, _time: number): boolean {
   )
 }
 
+function drawWaste(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const rect = wasteRect(width, height)
+  ctx.save()
+  ctx.fillStyle = 'rgba(214, 120, 120, 0.06)'
+  ctx.strokeStyle = 'rgba(214, 120, 120, 0.42)'
+  ctx.setLineDash([6, 5])
+  ctx.lineWidth = 1.2
+  roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 8)
+  ctx.fill()
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.fillStyle = 'rgba(235, 160, 160, 0.72)'
+  ctx.font = '11px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('弃去区', rect.x + rect.w / 2, rect.y + rect.h / 2 + 4)
+  ctx.restore()
+}
+
+function drawLabelTag(ctx: CanvasRenderingContext2D, instance: LabState['instances'][number], x: number, y: number) {
+  const bounds = itemBounds(instance)
+  const text = instance.label!.slice(0, 10)
+  ctx.save()
+  ctx.font = '10px system-ui, sans-serif'
+  const width = Math.min(96, Math.max(34, ctx.measureText(text).width + 12))
+  const left = x + bounds.w / 2 - width / 2
+  const top = y - 18
+  ctx.fillStyle = instance.labelColor ?? 'rgba(246, 250, 252, 0.92)'
+  roundedRect(ctx, left, top, width, 17, 4)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(90, 110, 125, 0.45)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.fillStyle = '#253039'
+  ctx.textAlign = 'center'
+  ctx.fillText(text, left + width / 2, top + 12)
+  ctx.restore()
+}
+
+function drawPourHint(
+  ctx: CanvasRenderingContext2D,
+  state: LabState,
+  pour: { sourceUid: string; targetUid: string },
+) {
+  const source = state.instances.find((item) => item.uid === pour.sourceUid)
+  const target = state.instances.find((item) => item.uid === pour.targetUid)
+  if (!source || !target) return
+  const from = itemBounds(source)
+  const to = itemBounds(target)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(127, 227, 192, 0.85)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(source.x + from.w / 2, source.y + from.h / 3)
+  ctx.quadraticCurveTo(
+    (source.x + target.x) / 2,
+    Math.min(source.y, target.y) - 30,
+    target.x + to.w / 2,
+    target.y + to.h / 3,
+  )
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(127, 227, 192, 0.9)'
+  ctx.lineWidth = 2
+  ctx.setLineDash([5, 4])
+  roundedRect(ctx, target.x - 6, target.y - 6, to.w + 12, to.h + 12, 8)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function renderLab(
-  args: DrawContext & {
+  args: DrawContext & SceneOverlay & {
     dragPreview?: { itemId: string; x: number; y: number }
     movePreview?: { uid: string; x: number; y: number }
   },
 ) {
-  const { ctx, state, width, height, time, selectedUid, hoverUid, dragPreview, movePreview } = args
+  const { ctx, state, width, height, time, selectedUid, hoverUid, dragPreview, movePreview, index } = args
   ctx.clearRect(0, 0, width, height)
   drawBackground(ctx, width, height)
+  drawWaste(ctx, width, height)
 
   const sorted = [...state.instances].sort((a, b) => {
     const da = ITEM_MAP[a.itemId]?.category === 'equipment' ? 0 : 1
     const db = ITEM_MAP[b.itemId]?.category === 'equipment' ? 0 : 1
     return da - db
   })
+
+  if (index) {
+    for (const instance of state.instances) {
+      if (!instance.defId || !index.equipment.has(instance.defId)) continue
+      const def = index.equipment.get(instance.defId)!
+      for (const { slot, rect } of slotLayouts(instance, def)) {
+        const active = args.hoverSlot?.deviceUid === instance.uid && args.hoverSlot.slotId === slot.id
+        ctx.save()
+        ctx.strokeStyle = active ? 'rgba(127, 227, 192, 0.95)' : 'rgba(160, 200, 220, 0.28)'
+        ctx.fillStyle = active ? 'rgba(127, 227, 192, 0.16)' : 'rgba(160, 200, 220, 0.04)'
+        ctx.setLineDash(active ? [] : [4, 4])
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 5)
+        ctx.fill()
+        ctx.stroke()
+        ctx.restore()
+      }
+    }
+  }
 
   const drawOne = (instance: typeof sorted[number], x: number, y: number) => {
     const def = ITEM_MAP[instance.itemId]
@@ -75,6 +174,7 @@ export function renderLab(
       time,
       runningDevice: isDeviceRunning(state, instance.uid, time),
     })
+    if (instance.label) drawLabelTag(ctx, instance, x, y)
   }
 
   for (const instance of sorted) {
@@ -86,6 +186,8 @@ export function renderLab(
     const moved = sorted.find((instance) => instance.uid === movePreview.uid)
     if (moved) drawOne(moved, movePreview.x, movePreview.y)
   }
+
+  if (args.pour) drawPourHint(ctx, state, args.pour)
 
   if (dragPreview) {
     const def = ITEM_MAP[dragPreview.itemId]
@@ -118,21 +220,7 @@ export function hitTest(state: LabState, x: number, y: number): string | null {
     const item = state.instances[i]
     const def = ITEM_MAP[item.itemId]
     if (!def) continue
-    const visual = def.visual
-    let w = 80; let h = 90
-    if (visual === 'flask') { w = 74; h = 96 }
-    else if (visual === 'tube') { w = 34; h = 88 }
-    else if (visual === 'dish') { w = 88; h = 30 }
-    else if (visual === 'beaker') { w = 64; h = 76 }
-    else if (visual === 'bottle') { w = 52; h = 88 }
-    else if (visual === 'pipette') { w = 26; h = 108 }
-    else if (visual === 'tipbox') { w = 68; h = 44 }
-    else if (visual === 'wellplate') { w = 98; h = 64 }
-    else if (visual === 'shaker') { w = 190; h = 108 }
-    else if (visual === 'centrifuge') { w = 150; h = 100 }
-    else if (visual === 'incubator') { w = 146; h = 148 }
-    else if (visual === 'hood') { w = 168; h = 116 }
-    else if (visual === 'microscope') { w = 96; h = 112 }
+    const { w, h } = itemBounds(item)
     if (x >= item.x - 4 && x <= item.x + w + 4 && y >= item.y - 4 && y <= item.y + h + 4) {
       return item.uid
     }

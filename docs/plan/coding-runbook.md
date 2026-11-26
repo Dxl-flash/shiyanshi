@@ -2,9 +2,9 @@
 
 > **给项目所有者看**：您不需要懂代码。这份手册告诉您：接下来按什么顺序开新对话、每次对新助手说什么、它应该交什么、您只需要检查什么。
 >
-> 依据：spec v1.7、`docs/plan/implementation-plan.md`、`docs/test/reports/step-1.md`。
+> 依据：spec v1.9、`docs/plan/implementation-plan.md`、`docs/test/reports/step-1.md`、`step-2.md`、`step-3.md`。
 >
-> 最后更新：2026-11-26。当前基线：**第 2 步内核重构已完成，tag `step2-core`；P-02 两页原型经用户确认（D-71）**。下一步是**窗口 3：第 3 步可视化操作**。最新提交号以 `git log -1` 为准；每完成一个窗口，请按第 15 节更新本手册的“当前状态”。
+> 最后更新：2026-11-26。当前基线：**第 3 步可视化操作已完成，tag `step3-interaction`**。下一步是**窗口 4：第 4 步拟真画面**。最新提交号以 `git log -1` 为准；每完成一个窗口，请按第 15 节更新本手册的“当前状态”。
 
 ---
 
@@ -15,8 +15,8 @@
 | **0（已完成）** | 第 1 步技术验证收尾 | 视觉修订已提交 | tag `step1-spike`；`step-1.md` 通过 |
 | **1（已完成）** | 第 2 步内核重构 | `step1-spike` | tag `step2-core`；`step-2.md` |
 | **2（已完成）** | 补两页原型（P-02） | `step2-core` | 两个 HTML 原型，您已确认 |
-| **3（下一步）** | 第 3 步可视化操作 | 两页原型确认 | tag `step3-interaction`；`step-3.md` |
-| **4** | 第 4 步拟真画面 | `step3-interaction` | tag `step4-visual`；视觉基线 |
+| **3（已完成）** | 第 3 步可视化操作 | 两页原型确认 | tag `step3-interaction`；`step-3.md` |
+| **4（下一步）** | 第 4 步拟真画面 | `step3-interaction` | tag `step4-visual`；视觉基线 |
 | **5** | 第 5 步内容与配置 | `step4-visual` | tag `step5-content`；`step-5.md` |
 | **6** | 第 6 步规则接口与文档 | `step3` + `step5` | tag `step6-rules`；规则指南 |
 | **7** | 第 7 步收尾 | `step6-rules` | tag `v1.0.0-rc`；`step-7.md` |
@@ -231,7 +231,9 @@ spec 要求第 3 步开工前至少补「移液流程」和「时间线与删除
 
 ---
 
-## 5. 窗口 3：第 3 步可视化操作
+## 5. 窗口 3：第 3 步可视化操作（已完成）
+
+> 2026-11-26 完成：tag `step3-interaction`；报告见 `docs/test/reports/step-3.md`。剧本一已通过纯鼠标端到端测试，下面保留原始操作说明供复查。
 
 ### 5.1 开窗前
 
@@ -580,7 +582,7 @@ spec 要求第 3 步开工前至少补「移液流程」和「时间线与删除
 | 0 | 已完成：第 1 步收尾 | `step1-spike` | 4 张截图、报告 |
 | 1 | 按手册做第 2 步内核重构 | `step2-core` | 旧功能还能用、界面仍深色 |
 | 2 | 已完成：补两页原型（移液流程、时间线与删除） | 无（commit） | 两页 HTML 能点（已确认） |
-| 3 | 按手册做第 3 步可视化操作 | `step3-interaction` | 剧本一纯鼠标完成 |
+| 3 | 已完成：第 3 步可视化操作 | `step3-interaction` | 剧本一纯鼠标完成（已通过） |
 | 4 | 按手册做第 4 步拟真画面 | `step4-visual` | V-01～V-10、帧率 |
 | 5 | 按手册做第 5 步内容与配置 | `step5-content` | 加试剂/规格只改配置 |
 | 6 | 按手册做第 6 步规则接口 | `step6-rules` | 能自己写一条规则 |

@@ -9,6 +9,7 @@ import type {
 } from './types'
 import { containerDefOf, equipmentDefOf, findFreeSpot, findInstance, isContainer, isEquipment, replaceInstance } from './state'
 import { approxEqual } from './units'
+import { containerPositionInSlot, slotLayouts } from './layout'
 
 /**
  * 动作重放（BR-10、BR-15）。
@@ -53,11 +54,17 @@ function isLocked(state: DomainState, instance: InstanceState): boolean {
   return Boolean(findInstance(state, instance.hostId)?.running)
 }
 
-function slotPosition(device: InstanceState, slotId: string, index: ContentPackIndex): { x: number; y: number } {
+function slotPosition(
+  device: InstanceState,
+  slotId: string,
+  index: ContentPackIndex,
+  containerDef: ReturnType<typeof containerDefOf>,
+): { x: number; y: number } {
   const def = equipmentDefOf(index, device)
-  const slot = def?.slots.find((item) => item.id === slotId)
-  if (!slot) return { x: device.x + 40, y: device.y + 40 }
-  return { x: device.x + slot.xMm / 3, y: device.y + slot.yMm / 3 }
+  if (!def) return { x: device.x + 40, y: device.y + 40 }
+  const layout = slotLayouts(device, def).find(({ slot }) => slot.id === slotId)
+  if (!layout) return { x: device.x + 40, y: device.y + 40 }
+  return containerPositionInSlot(layout, containerDef)
 }
 
 export function applyAction(state: DomainState, action: Action, index: ContentPackIndex): ApplyResult {
@@ -91,7 +98,20 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       const instance = findInstance(state, action.targetUid)
       if (!instance) return invalid(state, '对象不存在')
       if (isLocked(state, instance)) return invalid(state, '设备运行中')
-      return { state: replaceInstance(state, action.targetUid, { x: action.payload.x, y: action.payload.y }) }
+      let next = replaceInstance(state, action.targetUid, { x: action.payload.x, y: action.payload.y })
+      if (isEquipment(index, instance)) {
+        const def = equipmentDefOf(index, instance)
+        const moved = findInstance(next, action.targetUid)!
+        if (def) {
+          for (const container of next.instances.filter((item) => item.hostId === instance.uid)) {
+            const layout = slotLayouts(moved, def).find(({ slot }) => slot.id === container.slotId)
+            if (!layout) continue
+            const position = containerPositionInSlot(layout, containerDefOf(index, container))
+            next = replaceInstance(next, container.uid, { x: position.x, y: position.y })
+          }
+        }
+      }
+      return { state: next }
     }
 
     case 'OPEN': {
@@ -106,6 +126,18 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       if (!isContainer(index, instance)) return invalid(state, '对象不是容器')
       if (isLocked(state, instance!)) return invalid(state, '设备运行中')
       return { state: replaceInstance(state, action.targetUid, { sealState: 'closed', sealId: action.payload.sealId }) }
+    }
+
+    case 'LABEL': {
+      const instance = findInstance(state, action.targetUid)
+      if (!isContainer(index, instance)) return invalid(state, '只有容器可以贴标签')
+      if (isLocked(state, instance!)) return invalid(state, '设备运行中')
+      return {
+        state: replaceInstance(state, action.targetUid, {
+          label: action.payload.text ?? '',
+          labelColor: action.payload.color,
+        }),
+      }
     }
 
     case 'ADD_LIQUID': {
@@ -244,7 +276,7 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       if (state.instances.some((item) => item.hostId === device!.uid && item.slotId === slot.id)) {
         return invalid(state, '槽位已被占用')
       }
-      const position = slotPosition(device!, slot.id, index)
+      const position = slotPosition(device!, slot.id, index, containerDefOf(index, container))
       return {
         state: replaceInstance(state, container!.uid, {
           hostId: device!.uid,

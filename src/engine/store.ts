@@ -11,7 +11,7 @@ import { legacyItemIdForDef, resolveLegacyItemId } from '../domain/contentPack'
 import { createArchive, emptyArchive, parseArchive, serializeArchive, type ArchiveV2 } from '../domain/archive'
 import { migrateV1ToV2 } from '../domain/migrate'
 import { createLocalStorageAdapter, type StorageAdapter } from '../domain/storage'
-import { deleteAction, restoreAction } from '../domain/steps'
+import { deleteAction, restoreAction, truncateAfter } from '../domain/steps'
 import { formatVolume, mlToUl } from '../domain/units'
 
 /**
@@ -23,17 +23,41 @@ import { formatVolume, mlToUl } from '../domain/units'
 
 const STEP_DURATION_MS = 2000
 
+function formatDuration(seconds: number): string {
+  if (seconds >= 3600 && seconds % 3600 === 0) return `${seconds / 3600} 小时`
+  if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} 分钟`
+  return `${seconds} 秒`
+}
+
 export interface StoreFeedback {
   ok: boolean
   message?: string
   warnings: string[]
+  transferredUl?: number
+  remainingUl?: number
 }
+
+export interface TimelineStep {
+  step: number
+  actionId: string | null
+  label: string
+  deleted: boolean
+  invalid: boolean
+  matchedRuleIds: string[]
+}
+
+type OpSnapshot = { actions: Action[]; cursor: number }
+type Op =
+  | { kind: 'action' }
+  | { kind: 'struct'; before: OpSnapshot; after: OpSnapshot }
 
 function feedback(result: CommandResult): StoreFeedback {
   return {
     ok: result.ok,
     message: result.rejection?.message ?? (result.warnings.length > 0 ? result.warnings.join('；') : undefined),
     warnings: result.warnings,
+    transferredUl: result.transferredUl,
+    remainingUl: result.remainingUl,
   }
 }
 
@@ -49,6 +73,9 @@ export class LabStore {
   private viewState: LabState
   private listeners = new Set<() => void>()
   private pendingNotice: string | null = null
+  /** 撤销/重做操作栈：普通命令记光标，删除/恢复/继续记结构快照。 */
+  private opLog: Op[] = []
+  private redoLog: Op[] = []
 
   constructor(options: { index?: ContentPackIndex; adapter?: StorageAdapter } = {}) {
     this.index = options.index ?? TRANSITIONAL_INDEX
@@ -98,6 +125,11 @@ export class LabStore {
       params: { ...instance.params },
       hostId: instance.hostId,
       running: instance.running,
+      defId: instance.defId,
+      label: instance.label,
+      labelColor: instance.labelColor,
+      sealId: instance.sealId,
+      slotId: instance.slotId,
     }
   }
 
@@ -135,9 +167,20 @@ export class LabStore {
     this.cursor = this.actions.length
     this.domainState = result.state
     this.viewState = this.toViewState(result.state)
+    this.opLog.push({ kind: 'action' })
+    this.redoLog = []
     this.syncArchive()
     this.notify()
     return result
+  }
+
+  private structuralChange(nextActions: Action[], nextCursor: number) {
+    const before = { actions: this.actions, cursor: this.cursor }
+    this.actions = nextActions
+    this.cursor = Math.max(0, Math.min(nextCursor, nextActions.length))
+    this.recompute()
+    this.opLog.push({ kind: 'struct', before, after: { actions: this.actions, cursor: this.cursor } })
+    this.redoLog = []
   }
 
   place(itemId: string, x: number, y: number): string {
@@ -213,15 +256,45 @@ export class LabStore {
   }
 
   undo() {
-    if (this.cursor === 0) return
-    this.cursor -= 1
-    this.recompute()
+    const op = this.opLog.pop()
+    if (!op) {
+      if (this.cursor === 0) return
+      this.cursor -= 1
+      this.recompute()
+      this.redoLog.push({ kind: 'action' })
+      return
+    }
+    if (op.kind === 'action') {
+      if (this.cursor === 0) return
+      this.cursor -= 1
+      this.recompute()
+    } else {
+      this.actions = op.before.actions
+      this.cursor = op.before.cursor
+      this.recompute()
+    }
+    this.redoLog.push(op)
   }
 
   redo() {
-    if (this.cursor >= this.actions.length) return
-    this.cursor += 1
-    this.recompute()
+    const op = this.redoLog.pop()
+    if (!op) {
+      if (this.cursor >= this.actions.length) return
+      this.cursor += 1
+      this.recompute()
+      this.opLog.push({ kind: 'action' })
+      return
+    }
+    if (op.kind === 'action') {
+      if (this.cursor >= this.actions.length) return
+      this.cursor += 1
+      this.recompute()
+    } else {
+      this.actions = op.after.actions
+      this.cursor = op.after.cursor
+      this.recompute()
+    }
+    this.opLog.push(op)
   }
 
   seek(step: number) {
@@ -234,18 +307,94 @@ export class LabStore {
   clear() {
     this.actions = []
     this.cursor = 0
+    this.opLog = []
+    this.redoLog = []
     this.recompute()
   }
 
-  /** 删除/恢复步骤只改标记；时间线菜单在第 3 步接上（BR-15）。 */
+  /** 删除/恢复步骤只改标记；删除/恢复/继续都进撤销栈（BR-15）。 */
   deleteStep(id: string) {
-    this.actions = deleteAction(this.actions, id)
-    this.recompute()
+    this.structuralChange(deleteAction(this.actions, id), this.cursor)
   }
 
   restoreStep(id: string) {
-    this.actions = restoreAction(this.actions, id)
-    this.recompute()
+    this.structuralChange(restoreAction(this.actions, id), this.cursor)
+  }
+
+  /** 「从这里继续」：移除该步之后的步骤，可撤销（BR-18）。 */
+  continueFrom(id: string) {
+    const position = this.actions.findIndex((action) => action.id === id)
+    if (position < 0) return
+    if (this.actions[position].deleted) return
+    if (this.invalidActionIds().includes(id)) return
+    this.structuralChange(truncateAfter(this.actions, id), position + 1)
+  }
+
+  label(uid: string, text: string, color?: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'LABEL', uid, text, color }))
+  }
+
+  toggleSeal(uid: string, sealId?: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'TOGGLE_SEAL', uid, sealId }))
+  }
+
+  addLiquid(input: {
+    targetUid?: string
+    sourceKind: 'stock' | 'container'
+    sourceUid?: string
+    reagentId?: string
+    volumeUl: number
+    toolId: string
+    freshTool: boolean
+    filterId?: string
+    freshFilter?: boolean
+    toWaste?: boolean
+  }): StoreFeedback {
+    return feedback(this.dispatch({ type: 'ADD_LIQUID', ...input }))
+  }
+
+  pour(sourceUid: string, targetUid: string, volumeUl: number): StoreFeedback {
+    return feedback(this.dispatch({ type: 'POUR', sourceUid, targetUid, volumeUl }))
+  }
+
+  loadDevice(deviceUid: string, containerUid: string, slotId: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'LOAD_DEVICE', deviceUid, containerUid, slotId }))
+  }
+
+  unloadDevice(deviceUid: string, containerUid: string, slotId: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'UNLOAD_DEVICE', deviceUid, containerUid, slotId }))
+  }
+
+  startDevice(deviceUid: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'START_DEVICE', deviceUid }))
+  }
+
+  stopDevice(deviceUid: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'STOP_DEVICE', deviceUid }))
+  }
+
+  waitNote(durationSec: number, text: string): StoreFeedback {
+    return feedback(this.dispatch({ type: 'WAIT_NOTE', durationSec, text }))
+  }
+
+  invalidActionIds(): string[] {
+    return replay(this.actions, this.actions.length, this.index, this.config).invalidActionIds
+  }
+
+  timelineSteps(): TimelineStep[] {
+    const invalid = new Set(this.invalidActionIds())
+    const steps: TimelineStep[] = [{ step: 0, actionId: null, label: '初始状态', deleted: false, invalid: false, matchedRuleIds: [] }]
+    this.actions.forEach((action, index) => {
+      steps.push({
+        step: index + 1,
+        actionId: action.id,
+        label: this.summarize(action),
+        deleted: action.deleted,
+        invalid: invalid.has(action.id),
+        matchedRuleIds: action.matchedRuleIds,
+      })
+    })
+    return steps
   }
 
   getAllActions(): Action[] {
@@ -310,6 +459,8 @@ export class LabStore {
         return '开盖'
       case 'CLOSE':
         return '盖盖'
+      case 'LABEL':
+        return action.payload.text ? `贴标签「${action.payload.text}」` : '清除标签'
       case 'ADD_LIQUID': {
         const name = action.payload.reagentId
           ? this.index.reagents.get(action.payload.reagentId)?.shortName ?? action.payload.reagentId
@@ -324,7 +475,7 @@ export class LabStore {
         return `设为 ${action.payload.value}${unit}`
       }
       case 'WAIT_NOTE':
-        return `等待 ${action.payload.durationSec} 秒`
+        return `等待 ${formatDuration(action.payload.durationSec)}`
       case 'OBSERVE':
         return action.payload.text ? `观察 · ${action.payload.text}` : '观察'
       case 'DISCARD':
@@ -396,6 +547,8 @@ export class LabStore {
     this.actions = archive.actions
     this.cursor = archive.cursor
     this.config = archive.config
+    this.opLog = []
+    this.redoLog = []
     this.recompute()
   }
 

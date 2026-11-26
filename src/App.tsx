@@ -1,25 +1,136 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Toolbar } from './components/Toolbar'
 import { ItemLibrary } from './components/ItemLibrary'
 import { LabCanvas } from './components/LabCanvas'
 import { Inspector } from './components/Inspector'
 import { Timeline } from './components/Timeline'
-import { labStore, useLabState } from './engine/store'
+import { ToolBar } from './components/ToolRail'
+import { FloatingHint } from './components/FloatingHint'
+import { StepDialogs, type DialogState } from './components/StepDialogs'
+import { labStore, useLabState, type StoreFeedback } from './engine/store'
 import { itemBounds } from './canvas/drawItems'
+import type { ItemInstance } from './types'
+import {
+  activePipette,
+  aspirate,
+  cancelGesture,
+  createSession,
+  currentHeld,
+  discardTip,
+  dispensed,
+  pickPourSource,
+  selectPipette,
+  selectTool,
+  setRange,
+  setToolVolume,
+  takeFilter,
+  takeSerological,
+  takeSyringe,
+  takeTip,
+  type Session,
+  type ToolId,
+} from './interaction/toolSession'
+
+const index = labStore.getIndex()
+
+function isError(message: string): boolean {
+  return /请先|请更换|不能|没有|已使用|不足|未知|不合法|已满/.test(message)
+}
 
 export default function App() {
   const state = useLabState()
   const [selectedUid, setSelectedUid] = useState<string | null>(null)
   const [externalDragItem, setExternalDragItem] = useState<string | null>(null)
   const [playheadTime, setPlayheadTime] = useState(0)
+  const [session, setSession] = useState<Session>(() => createSession(index))
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
+  const [dialog, setDialog] = useState<DialogState>(null)
+  const [message, setMessage] = useState('')
+  const [replayStep, setReplayStep] = useState<number | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const sessionRef = useRef(session)
+  const messageTimer = useRef<number | null>(null)
+  sessionRef.current = session
+
+  const shownState = replayStep === null ? state : labStore.stateAt(replayStep)
+  const readOnly = replayStep !== null
+  const dialogInstance: ItemInstance | undefined = dialog && 'uid' in dialog
+    ? state.instances.find((item) => item.uid === dialog.uid)
+    : undefined
+
+  const notice = (text: string) => {
+    if (!text) return
+    setMessage(text)
+    if (messageTimer.current) window.clearTimeout(messageTimer.current)
+    messageTimer.current = window.setTimeout(() => setMessage(''), 3200)
+  }
+
+  const apply = (result: StoreFeedback): StoreFeedback => {
+    if (result.message) notice(result.message)
+    return result
+  }
+
+  const commitSession = (next: Session) => {
+    setSession(next)
+    if (next.message && isError(next.message)) notice(next.message)
+  }
+
+  useEffect(() => () => {
+    if (messageTimer.current) window.clearTimeout(messageTimer.current)
+  }, [])
+
+  useEffect(() => {
+    if (!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) return
+    ;(window as unknown as Record<string, unknown>).__labTest = {
+      instances: () => labStore.getSnapshot().instances,
+      actions: () => labStore.getAllActions(),
+      timeline: () => labStore.timelineSteps(),
+      cursor: () => labStore.getCursor(),
+      place: (itemId: string, x: number, y: number) => labStore.place(itemId, x, y),
+    }
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const typing = target && (
+        target.tagName === 'INPUT'
+        || target.tagName === 'TEXTAREA'
+        || target.tagName === 'SELECT'
+        || target.isContentEditable
+      )
+      if (event.key === 'Escape') {
+        if (dialog) { setDialog(null); return }
+        if (readOnly) { setReplayStep(null); return }
+        commitSession(cancelGesture(sessionRef.current))
+        setPointer(null)
+        return
+      }
+      if (typing) return
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        if (readOnly) return
+        event.preventDefault()
+        if (event.shiftKey) labStore.redo()
+        else labStore.undo()
+        return
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        if (readOnly) return
+        event.preventDefault()
+        labStore.redo()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [dialog, readOnly])
 
   const dropItem = (itemId: string, x: number, y: number) => {
+    if (readOnly) { notice('回放查看中，请先退出回放'); return }
     const bounds = itemBounds({ itemId } as never)
     const px = Math.max(8, Math.min(x - bounds.w / 2, 900 - bounds.w))
     const py = Math.max(8, Math.min(y - bounds.h / 2, 600 - bounds.h))
     const uid = labStore.place(itemId, px, py)
-    setSelectedUid(uid)
+    setSelectedUid(uid || null)
     setExternalDragItem(null)
   }
 
@@ -33,8 +144,179 @@ export default function App() {
   const moveItem = (uid: string, x: number, y: number) => {
     const item = state.instances.find((i) => i.uid === uid)
     if (!item || (Math.abs(item.x - x) < 0.5 && Math.abs(item.y - y) < 0.5)) return
-    labStore.move(uid, x, y)
+    apply(labStore.move(uid, x, y))
   }
+
+  const findInstance = (uid: string | undefined) => (
+    uid ? state.instances.find((item) => item.uid === uid) : undefined
+  )
+
+  const hostRunning = (instance: ItemInstance | undefined): boolean => {
+    if (!instance?.hostId) return false
+    return Boolean(state.instances.find((item) => item.uid === instance.hostId)?.running)
+  }
+
+  const sourceInfo = (instance: ItemInstance) => {
+    const defId = instance.defId
+    const containerDef = defId ? index.containers.get(defId) : undefined
+    if (!containerDef) return null
+    if (containerDef.stock) {
+      if (!containerDef.reagentId) return null
+      return {
+        sourceKind: 'stock' as const,
+        sourceUid: instance.uid,
+        reagentId: containerDef.reagentId,
+        contents: [{ reagentId: containerDef.reagentId, volumeUl: 1 }],
+        availableUl: Number.POSITIVE_INFINITY,
+      }
+    }
+    return {
+      sourceKind: 'container' as const,
+      sourceUid: instance.uid,
+      contents: instance.contents,
+      availableUl: instance.volumeUl,
+    }
+  }
+
+  const onAspirate = (uid: string) => {
+    const instance = findInstance(uid)
+    if (!instance) return
+    if (instance.capped) { notice('来源已封口，请先开盖'); return }
+    if (hostRunning(instance)) { notice('设备运行中，请先停止'); return }
+    const source = sourceInfo(instance)
+    if (!source) { notice('不能从这个器材取液'); return }
+    if (source.sourceKind === 'container' && source.availableUl <= 0) { notice('源容器没有液体'); return }
+    commitSession(aspirate(sessionRef.current, source))
+  }
+
+  const toolIdForSession = (current: Session): string => {
+    if (current.tool === 'pipette') return activePipette(current).id
+    if (current.tool === 'serological') return 'serological-pipette'
+    if (current.tool === 'syringe') return 'syringe'
+    return ''
+  }
+
+  const onDispense = (uid: string) => {
+    const current = sessionRef.current
+    const held = currentHeld(current)
+    if (!held) return
+    const target = findInstance(uid)
+    if (!target) return
+    const targetDef = target.defId ? index.containers.get(target.defId) : undefined
+    if (!targetDef) { notice('只能把液体排进容器'); return }
+    if (target.capped) { notice('请先开盖'); return }
+    if (held.sourceUid === target.uid) { notice('来源和目标不能是同一个容器'); return }
+    if (hostRunning(target)) { notice('设备运行中，请先停止'); return }
+    const filter = [...index.consumables.values()].find((item) => item.kind === 'filter')
+    const result = labStore.addLiquid({
+      targetUid: target.uid,
+      sourceKind: held.sourceKind,
+      sourceUid: held.sourceUid,
+      reagentId: held.reagentId,
+      volumeUl: held.volumeUl,
+      toolId: toolIdForSession(current),
+      freshTool: true,
+      filterId: current.tool === 'syringe' && current.syringe.filter !== 'none' ? filter?.id : undefined,
+      freshFilter: current.tool === 'syringe' && current.syringe.filter !== 'none',
+    })
+    if (!result.ok) { notice(result.message ?? '操作被拒绝'); return }
+    const actual = result.transferredUl ?? held.volumeUl
+    commitSession(dispensed(current, actual))
+    if (result.message) notice(result.message)
+  }
+
+  const onDispenseWaste = () => {
+    const current = sessionRef.current
+    const held = currentHeld(current)
+    if (!held) return
+    const result = labStore.addLiquid({
+      sourceKind: held.sourceKind,
+      sourceUid: held.sourceUid,
+      reagentId: held.reagentId,
+      volumeUl: held.volumeUl,
+      toolId: toolIdForSession(current),
+      freshTool: true,
+      toWaste: true,
+    })
+    if (!result.ok) { notice(result.message ?? '操作被拒绝'); return }
+    commitSession(dispensed(current, result.transferredUl ?? held.volumeUl))
+    if (result.message) notice(result.message)
+  }
+
+  const onPickPour = (uid: string) => {
+    const instance = findInstance(uid)
+    if (!instance) return
+    const def = instance.defId ? index.containers.get(instance.defId) : undefined
+    if (!def) { notice('只能倾倒容器里的液体'); return }
+    if (instance.capped) { notice('来源已封口，请先开盖'); return }
+    if (instance.volumeUl <= 0) { notice('源容器没有液体'); return }
+    commitSession(pickPourSource(sessionRef.current, uid))
+  }
+
+  const onPour = (sourceUid: string, targetUid: string, volumeUl: number) => {
+    apply(labStore.pour(sourceUid, targetUid, volumeUl))
+  }
+
+  const requestSeal = (uid: string) => {
+    const instance = findInstance(uid)
+    if (!instance) return
+    const def = instance.defId ? index.containers.get(instance.defId) : undefined
+    if (!def) { notice('只有容器可以开合盖'); return }
+    if (instance.capped) {
+      apply(labStore.toggleSeal(uid))
+      return
+    }
+    if (instance.sealId) {
+      apply(labStore.toggleSeal(uid, instance.sealId))
+      return
+    }
+    setDialog({ kind: 'seal', uid })
+  }
+
+  const requestLabel = (uid: string) => {
+    const instance = findInstance(uid)
+    const def = instance?.defId ? index.containers.get(instance.defId) : undefined
+    if (!def) { notice('只有容器可以贴标签'); return }
+    setDialog({ kind: 'label', uid })
+  }
+
+  const requestDiscard = (uid: string) => {
+    if (!findInstance(uid)) return
+    setDialog({ kind: 'discard', uid })
+  }
+
+  const onTool = (tool: ToolId) => {
+    if (readOnly) return
+    setSession(selectTool(sessionRef.current, tool))
+  }
+
+  const onPipette = (id: string) => commitSession(selectPipette(sessionRef.current, id))
+  const onTakeTip = () => commitSession(takeTip(sessionRef.current))
+  const onTakeSerological = () => commitSession(takeSerological(sessionRef.current, index))
+  const onTakeSyringe = () => commitSession(takeSyringe(sessionRef.current, index))
+  const onTakeFilter = () => commitSession(takeFilter(sessionRef.current))
+  const onRange = (value: number) => setSession(setRange(sessionRef.current, value, index))
+  const onVolume = (value: number) => setSession(setToolVolume(sessionRef.current, value, index))
+  const onDiscardTip = () => commitSession(discardTip(sessionRef.current))
+
+  const startReplay = (step: number) => {
+    setReplayStep(step)
+    setSession(selectTool(sessionRef.current, 'select'))
+    setPointer(null)
+    setDialog(null)
+  }
+
+  const exitReplay = () => {
+    setReplayStep(null)
+    setPlayheadTime(labStore.getCursor() * 1000)
+  }
+
+  const hintPoint = pointer && canvasRef.current
+    ? (() => {
+        const rect = canvasRef.current.getBoundingClientRect()
+        return { x: rect.left + pointer.x, y: rect.top + pointer.y }
+      })()
+    : null
 
   return (
     <div className="app">
@@ -45,17 +327,63 @@ export default function App() {
           onDragEndItem={() => setExternalDragItem(null)}
           onQuickAdd={quickAdd}
         />
+        <ToolBar
+          session={session}
+          index={index}
+          disabled={readOnly}
+          onTool={onTool}
+          onPipette={onPipette}
+          onTakeTip={onTakeTip}
+          onTakeSerological={onTakeSerological}
+          onTakeSyringe={onTakeSyringe}
+          onTakeFilter={onTakeFilter}
+        />
         <main className="stage">
           <LabCanvas
-            state={state}
+            state={shownState}
+            index={index}
+            session={session}
             selectedUid={selectedUid}
+            readOnly={readOnly}
             onSelect={setSelectedUid}
             onDropItem={dropItem}
             onMoveItem={moveItem}
+            onLoadDevice={(deviceUid, containerUid, slotId) => apply(labStore.loadDevice(deviceUid, containerUid, slotId))}
+            onUnloadDevice={(deviceUid, containerUid, slotId) => apply(labStore.unloadDevice(deviceUid, containerUid, slotId))}
+            onAspirate={onAspirate}
+            onDispense={onDispense}
+            onDispenseWaste={onDispenseWaste}
+            onDiscardTip={onDiscardTip}
+            onPickPour={onPickPour}
+            onPour={onPour}
+            onRequestSeal={requestSeal}
+            onRequestLabel={requestLabel}
+            onRequestDiscard={requestDiscard}
+            onSession={setSession}
+            onRange={onRange}
+            onNotice={notice}
+            onPointer={setPointer}
             externalDragItem={externalDragItem}
             canvasRef={canvasRef}
             playheadTime={playheadTime}
           />
+          {replayStep !== null && (
+            <div className="replay-banner">
+              <span>回放查看 · 第 {replayStep} 步（只读）</span>
+              <button className="btn tiny primary" onClick={exitReplay}>退出回放</button>
+            </div>
+          )}
+          {hintPoint && !readOnly && session.tool !== 'select' && !dialog && (
+            <FloatingHint
+              session={session}
+              index={index}
+              x={hintPoint.x}
+              y={hintPoint.y}
+              onRange={onRange}
+              onVolume={onVolume}
+              onDiscardTip={onDiscardTip}
+            />
+          )}
           <div className="time-slider">
             <span>回放位置</span>
             <input
@@ -63,6 +391,7 @@ export default function App() {
               min={0}
               max={state.actions.length}
               value={state.cursor}
+              disabled={readOnly}
               onChange={(e) => {
                 const step = Number(e.target.value)
                 labStore.seek(step)
@@ -74,13 +403,32 @@ export default function App() {
           </div>
         </main>
         <Inspector
-          state={state}
+          state={shownState}
           selectedUid={selectedUid}
+          readOnly={readOnly}
           onObserve={(note) => labStore.observe(selectedUid ?? undefined, note)}
           onWait={(sec) => labStore.wait(sec * 1000)}
+          onRequestSeal={requestSeal}
+          onRequestLabel={requestLabel}
+          onNotice={notice}
         />
       </div>
-      <Timeline />
+      <Timeline
+        readOnly={readOnly}
+        onReplayView={startReplay}
+        onAddWait={() => { if (!readOnly) setDialog({ kind: 'wait' }) }}
+      />
+      <StepDialogs
+        dialog={dialog}
+        index={index}
+        instance={dialogInstance}
+        onClose={() => setDialog(null)}
+        onSeal={(uid, sealId) => { apply(labStore.toggleSeal(uid, sealId)); setDialog(null) }}
+        onLabel={(uid, text, color) => { apply(labStore.label(uid, text, color)); setDialog(null) }}
+        onWait={(durationSec, text) => { apply(labStore.waitNote(durationSec, text)); setDialog(null) }}
+        onDiscard={(uid) => { apply(labStore.remove(uid)); setDialog(null); setSelectedUid(null) }}
+      />
+      {message && <div className="toast">{message}</div>}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 # 视觉规范
 
-> 依据：spec v1.7 第 5.2、5.5、5.6 节，US-30～US-36；主界面原型 `docs/prototype/main-interface.html`。
+> 依据：spec v1.9 第 5.2、5.5、5.6 节，US-30～US-36；主界面原型 `docs/prototype/main-interface.html`。
 >
 > 性质：**下位规范**。规定比例尺、色板、投影、光照、层序、动效和视觉基线；不改变 spec 的交互与业务规则。与 spec 冲突时以 spec 为准，并同步原型。
 

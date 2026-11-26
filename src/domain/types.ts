@@ -200,6 +200,8 @@ export interface InstanceState {
   everAdded: string[]
   /** 设备运行时（只对设备有意义）；由 START/STOP 维护。 */
   running: boolean
+  /** 标签颜色（D-72）。 */
+  labelColor?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -235,6 +237,13 @@ export interface CloseAction extends ActionBase {
   type: 'CLOSE'
   targetUid: string
   payload: { sealId: string }
+}
+
+/** 贴标签（D-72）：空文字表示清除标签。 */
+export interface LabelAction extends ActionBase {
+  type: 'LABEL'
+  targetUid: string
+  payload: { text: string; color?: string }
 }
 
 export interface AddLiquidAction extends ActionBase {
@@ -323,6 +332,7 @@ export type Action =
   | MoveAction
   | OpenAction
   | CloseAction
+  | LabelAction
   | AddLiquidAction
   | PourAction
   | LoadDeviceAction
@@ -359,6 +369,7 @@ export type Command =
   | { type: 'PLACE'; itemId: string; x: number; y: number; uid?: string }
   | { type: 'MOVE'; uid: string; x: number; y: number }
   | { type: 'TOGGLE_SEAL'; uid: string; sealId?: string }
+  | { type: 'LABEL'; uid: string; text: string; color?: string }
   | {
       type: 'ADD_LIQUID'
       targetUid?: string

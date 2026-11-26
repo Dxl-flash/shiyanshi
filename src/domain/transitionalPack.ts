@@ -203,24 +203,20 @@ for (const reagent of REAGENTS) {
 }
 
 const TOOLS: ToolDef[] = [
-  { id: 'pipette-p20', name: '2–20 μL 移液枪', shortName: 'P20', kind: 'pipette', rangeUl: [2, 20], requiresTipId: 'tip-20', bodySingleUse: false },
-  { id: 'pipette-p200', name: '20–200 μL 移液枪', shortName: 'P200', kind: 'pipette', rangeUl: [20, 200], requiresTipId: 'tip-200', bodySingleUse: false },
-  { id: 'pipette-p1000', name: '100–1000 μL 移液枪', shortName: 'P1000', kind: 'pipette', rangeUl: [100, 1000], requiresTipId: 'tip-1000', bodySingleUse: false },
+  { id: 'pipette-p20', name: '2–20 μL 移液枪', shortName: 'P20', kind: 'pipette', rangeUl: [2, 20], requiresTipId: 'tip-universal', bodySingleUse: false },
+  { id: 'pipette-p200', name: '20–200 μL 移液枪', shortName: 'P200', kind: 'pipette', rangeUl: [20, 200], requiresTipId: 'tip-universal', bodySingleUse: false },
+  { id: 'pipette-p1000', name: '100–1000 μL 移液枪', shortName: 'P1000', kind: 'pipette', rangeUl: [100, 1000], requiresTipId: 'tip-universal', bodySingleUse: false },
   { id: 'serological-pipette', name: '一次性移液管', shortName: '移液管', kind: 'serologicalPipette', rangeUl: [100, 10000], defaultUl: 1000, bodySingleUse: true },
   { id: 'syringe', name: '一次性注射器', shortName: '注射器', kind: 'syringe', rangeUl: [1000, 10000], defaultUl: 1000, bodySingleUse: true },
 ]
 
 const CONSUMABLES: ConsumableDef[] = [
-  { id: 'tip-20', name: '20 μL 枪头', kind: 'pipetteTip', singleUse: 'tool' },
-  { id: 'tip-200', name: '200 μL 枪头', kind: 'pipetteTip', singleUse: 'tool' },
-  { id: 'tip-1000', name: '1000 μL 枪头', kind: 'pipetteTip', singleUse: 'tool' },
+  { id: 'tip-universal', name: '通用枪头', kind: 'pipetteTip', singleUse: 'tool' },
   { id: 'filter-025', name: '针头式滤器', kind: 'filter', singleUse: 'tool' },
 ]
 
 const CONSUMABLE_BOXES: ConsumableBoxDef[] = [
-  { id: 'tip-box-20', name: '20 μL 枪头盒', providesId: 'tip-20', providesKind: 'consumable', visual: 'tipbox' },
-  { id: 'tip-box-200', name: '200 μL 枪头盒', providesId: 'tip-200', providesKind: 'consumable', visual: 'tipbox' },
-  { id: 'tip-box-1000', name: '1000 μL 枪头盒', providesId: 'tip-1000', providesKind: 'consumable', visual: 'tipbox' },
+  { id: 'tip-box', name: '枪头盒', providesId: 'tip-universal', providesKind: 'consumable', visual: 'tipbox' },
   { id: 'pipette-box', name: '移液管盒', providesId: 'serological-pipette', providesKind: 'tool', visual: 'pipetteBox' },
   { id: 'filter-box', name: '滤器盒', providesId: 'filter-025', providesKind: 'consumable', visual: 'filterBox' },
 ]

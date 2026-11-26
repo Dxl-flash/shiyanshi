@@ -12,6 +12,7 @@ const EVENT_TYPE: Record<Action['type'], string> = {
   MOVE: 'itemMoved',
   OPEN: 'opened',
   CLOSE: 'closed',
+  LABEL: 'labeled',
   ADD_LIQUID: 'liquidAdded',
   POUR: 'poured',
   LOAD_DEVICE: 'deviceLoaded',

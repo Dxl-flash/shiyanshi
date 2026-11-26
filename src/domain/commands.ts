@@ -109,6 +109,16 @@ export function executeCommand(
       return finish(state, action, index, ruleSet, validation.warnings)
     }
 
+    case 'LABEL': {
+      const action: Action = {
+        ...baseAction(),
+        type: 'LABEL',
+        targetUid: command.uid,
+        payload: { text: command.text.trim(), color: command.color },
+      }
+      return finish(state, action, index, ruleSet, validation.warnings)
+    }
+
     case 'ADD_LIQUID': {
       const transferredUl = validation.transferredUl ?? command.volumeUl
       const remainingUl = validation.remainingUl ?? 0

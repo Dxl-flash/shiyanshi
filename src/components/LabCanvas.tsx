@@ -1,48 +1,149 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LabState } from '../types'
+import type { ContentPackIndex } from '../domain/types'
 import { ITEM_MAP } from '../data/items'
-import { hitTest, renderLab } from '../canvas/render'
+import { hitTest, renderLab, wasteRect } from '../canvas/render'
+import { equipmentBox, nearestSlot } from '../domain/layout'
 import { recordingFlag } from '../recorder/recordingFlag'
+import {
+  currentHeld,
+  finishPour,
+  updatePour,
+  type Session,
+} from '../interaction/toolSession'
 
 interface Props {
   state: LabState
+  index: ContentPackIndex
+  session: Session
   selectedUid: string | null
+  readOnly: boolean
   onSelect: (uid: string | null) => void
   onDropItem: (itemId: string, x: number, y: number) => void
   onMoveItem: (uid: string, x: number, y: number) => void
+  onLoadDevice: (deviceUid: string, containerUid: string, slotId: string) => void
+  onUnloadDevice: (deviceUid: string, containerUid: string, slotId: string) => void
+  onAspirate: (uid: string) => void
+  onDispense: (uid: string) => void
+  onDispenseWaste: () => void
+  onDiscardTip: () => void
+  onPickPour: (uid: string) => void
+  onPour: (sourceUid: string, targetUid: string, volumeUl: number) => void
+  onRequestSeal: (uid: string) => void
+  onRequestLabel: (uid: string) => void
+  onRequestDiscard: (uid: string) => void
+  onSession: (session: Session) => void
+  onRange: (valueUl: number) => void
+  onNotice: (message: string) => void
+  onPointer: (point: { x: number; y: number } | null) => void
   externalDragItem: string | null
   canvasRef: React.RefObject<HTMLCanvasElement>
   playheadTime: number
 }
 
+interface PourState {
+  sourceUid: string
+  targetUid: string
+  startedAt: number
+  volumeUl: number
+}
+
+const POUR_RATE_UL_PER_SEC = 2500
+
 export function LabCanvas({
-  state, selectedUid, onSelect, onDropItem, onMoveItem,
+  state, index, session, selectedUid, readOnly,
+  onSelect, onDropItem, onMoveItem, onLoadDevice, onUnloadDevice,
+  onAspirate, onDispense, onDispenseWaste, onDiscardTip, onPickPour, onPour,
+  onRequestSeal, onRequestLabel, onRequestDiscard, onSession, onRange, onNotice, onPointer,
   externalDragItem, canvasRef, playheadTime,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hoverUid, setHoverUid] = useState<string | null>(null)
   const [dragPreview, setDragPreview] = useState<{ itemId: string; x: number; y: number } | null>(null)
   const [movePreview, setMovePreview] = useState<{ uid: string; x: number; y: number } | null>(null)
+  const [hoverSlot, setHoverSlot] = useState<{ deviceUid: string; slotId: string } | null>(null)
+  const [pourView, setPourView] = useState<PourState | null>(null)
   const draggingRef = useRef<{
     uid: string; dx: number; dy: number; startX: number; startY: number; moved: boolean
   } | null>(null)
+  const pourRef = useRef<PourState | null>(null)
+  const pourTimerRef = useRef<number | null>(null)
   const stateRef = useRef(state)
+  const sessionRef = useRef(session)
   const selectedRef = useRef(selectedUid)
   const hoverRef = useRef(hoverUid)
   const previewRef = useRef(dragPreview)
   const movePreviewRef = useRef(movePreview)
   const timeRef = useRef(playheadTime)
+  const readOnlyRef = useRef(readOnly)
 
   stateRef.current = state
+  sessionRef.current = session
   selectedRef.current = selectedUid
   hoverRef.current = hoverUid
   previewRef.current = dragPreview
   movePreviewRef.current = movePreview
   timeRef.current = playheadTime
+  readOnlyRef.current = readOnly
 
   const updateMovePreview = (next: { uid: string; x: number; y: number } | null) => {
     movePreviewRef.current = next
     setMovePreview(next)
+  }
+
+  const canvasSize = () => {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    return { width: rect?.width ?? 900, height: rect?.height ?? 600 }
+  }
+
+  const deviceAt = (x: number, y: number) => {
+    for (let i = stateRef.current.instances.length - 1; i >= 0; i -= 1) {
+      const instance = stateRef.current.instances[i]
+      if (!instance.defId) continue
+      const def = index.equipment.get(instance.defId)
+      if (!def) continue
+      const box = equipmentBox(def)
+      if (x >= instance.x && x <= instance.x + box.w && y >= instance.y && y <= instance.y + box.h) {
+        return { instance, def }
+      }
+    }
+    return null
+  }
+
+  const stopPour = (commit: boolean) => {
+    if (pourTimerRef.current) window.clearInterval(pourTimerRef.current)
+    pourTimerRef.current = null
+    const pouring = pourRef.current
+    pourRef.current = null
+    setPourView(null)
+    const latest = sessionRef.current
+    const finished = finishPour(latest)
+    onSession(finished.session)
+    if (pouring && commit && pouring.volumeUl > 0) {
+      onPour(pouring.sourceUid, pouring.targetUid, Math.round(pouring.volumeUl))
+    }
+  }
+
+  const startPour = (sourceUid: string, targetUid: string) => {
+    const source = stateRef.current.instances.find((item) => item.uid === sourceUid)
+    const target = stateRef.current.instances.find((item) => item.uid === targetUid)
+    if (!source || !target) return
+    const targetDef = ITEM_MAP[target.itemId]
+    const remaining = Math.max(0, (targetDef?.capacityUl ?? 0) - target.volumeUl)
+    if (source.volumeUl <= 0) { onNotice('源容器没有液体'); return }
+    if (remaining <= 0) { onNotice('目标容器已满'); return }
+    const initial: PourState = { sourceUid, targetUid, startedAt: performance.now(), volumeUl: 0 }
+    pourRef.current = initial
+    setPourView(initial)
+    pourTimerRef.current = window.setInterval(() => {
+      const current = pourRef.current
+      if (!current) return
+      const elapsedSec = (performance.now() - current.startedAt) / 1000
+      const volumeUl = Math.min(elapsedSec * POUR_RATE_UL_PER_SEC, source.volumeUl, remaining)
+      current.volumeUl = volumeUl
+      setPourView({ ...current })
+      onSession(updatePour(sessionRef.current, volumeUl))
+    }, 80)
   }
 
   useEffect(() => {
@@ -79,6 +180,9 @@ export function LabCanvas({
           height: rect.height,
           dragPreview: previewRef.current ?? undefined,
           movePreview: movePreviewRef.current ?? undefined,
+          index,
+          hoverSlot,
+          pour: pourView ? { sourceUid: pourView.sourceUid, targetUid: pourView.targetUid } : null,
         })
       }
       raf = requestAnimationFrame(loop)
@@ -88,7 +192,26 @@ export function LabCanvas({
       cancelAnimationFrame(raf)
       observer.disconnect()
     }
-  }, [canvasRef])
+  }, [canvasRef, index, hoverSlot, pourView])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const onWheel = (event: WheelEvent) => {
+      if (readOnlyRef.current) return
+      const current = sessionRef.current
+      if (current.tool !== 'pipette') return
+      event.preventDefault()
+      const step = event.deltaY < 0 ? 10 : -10
+      onRange(current.pipettes[current.activePipetteId].rangeUl + step)
+    }
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    return () => canvas.removeEventListener('wheel', onWheel)
+  }, [canvasRef, onRange])
+
+  useEffect(() => () => {
+    if (pourTimerRef.current) window.clearInterval(pourTimerRef.current)
+  }, [])
 
   const toLocal = (clientX: number, clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect()
@@ -96,8 +219,75 @@ export function LabCanvas({
     return { x: clientX - rect.left, y: clientY - rect.top }
   }
 
+  const isWaste = (x: number, y: number) => {
+    const size = canvasSize()
+    const rect = wasteRect(size.width, size.height)
+    return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h
+  }
+
+  const noticeIfReadOnly = () => {
+    if (readOnlyRef.current) {
+      onNotice('回放查看中，请先退出回放')
+      return true
+    }
+    return false
+  }
+
+  const handleToolClick = (x: number, y: number, uid: string | null) => {
+    const current = sessionRef.current
+    if (current.tool === 'select') {
+      onSelect(uid)
+      return
+    }
+    if (current.tool === 'discard') {
+      if (isWaste(x, y)) {
+        if (currentHeld(current)) onDispenseWaste()
+        else onNotice('弃去区只接收液体或拖入的器材')
+        return
+      }
+      if (uid) onRequestDiscard(uid)
+      return
+    }
+    if (current.tool === 'open') {
+      if (uid) onRequestSeal(uid)
+      return
+    }
+    if (current.tool === 'label') {
+      if (uid) onRequestLabel(uid)
+      return
+    }
+    if (current.tool === 'pour') {
+      if (current.pourSourceUid) {
+        if (uid) {
+          if (uid === current.pourSourceUid) onNotice('不能倒进自己')
+          else startPour(current.pourSourceUid, uid)
+        }
+      } else if (uid) {
+        onPickPour(uid)
+      }
+      return
+    }
+    if (current.tool === 'pipette' || current.tool === 'serological' || current.tool === 'syringe') {
+      if (isWaste(x, y)) {
+        if (currentHeld(current)) onDispenseWaste()
+        else if (current.tool === 'pipette') onDiscardTip()
+        return
+      }
+      if (!uid) return
+      if (currentHeld(current)) onDispense(uid)
+      else onAspirate(uid)
+    }
+  }
+
   const onMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (noticeIfReadOnly()) return
     const { x, y } = toLocal(e.clientX, e.clientY)
+    const current = sessionRef.current
+    if (current.tool !== 'select') {
+      const uid = hitTest(stateRef.current, x, y)
+      handleToolClick(x, y, uid)
+      return
+    }
     const uid = hitTest(stateRef.current, x, y)
     onSelect(uid)
     if (uid) {
@@ -111,6 +301,8 @@ export function LabCanvas({
 
   const onMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const { x, y } = toLocal(e.clientX, e.clientY)
+    onPointer({ x, y })
+    setHoverUid(hitTest(stateRef.current, x, y))
     const dragging = draggingRef.current
     if (dragging) {
       if (Math.abs(x - dragging.startX) > 2 || Math.abs(y - dragging.startY) > 2) dragging.moved = true
@@ -119,24 +311,89 @@ export function LabCanvas({
         x: Math.max(8, x - dragging.dx),
         y: Math.max(8, y - dragging.dy),
       })
+      const dragged = stateRef.current.instances.find((item) => item.uid === dragging.uid)
+      if (dragged?.defId && index.containers.has(dragged.defId)) {
+        const device = deviceAt(x, y)
+        if (device) {
+          const slot = nearestSlot(device.instance, device.def, x, y)
+          setHoverSlot(slot ? { deviceUid: device.instance.uid, slotId: slot.slot.id } : null)
+        } else {
+          setHoverSlot(null)
+        }
+      }
+    }
+  }
+
+  const finishDrag = () => {
+    const dragging = draggingRef.current
+    const preview = movePreviewRef.current
+    draggingRef.current = null
+    updateMovePreview(null)
+    setHoverSlot(null)
+    if (!dragging?.moved || !preview) return
+    const item = stateRef.current.instances.find((instance) => instance.uid === dragging.uid)
+    if (!item) return
+    const size = canvasSize()
+    const waste = wasteRect(size.width, size.height)
+    if (preview.x + 30 >= waste.x && preview.y + 30 >= waste.y) {
+      onRequestDiscard(item.uid)
       return
     }
-    setHoverUid(hitTest(stateRef.current, x, y))
+    const isContainerItem = Boolean(item.defId && index.containers.has(item.defId))
+    if (!isContainerItem) {
+      onMoveItem(item.uid, preview.x, preview.y)
+      return
+    }
+    const device = deviceAt(preview.x + 20, preview.y + 20)
+    if (device) {
+      const slot = nearestSlot(device.instance, device.def, preview.x + 20, preview.y + 20)
+      if (slot) {
+        const occupant = stateRef.current.instances.find(
+          (other) => other.hostId === device.instance.uid && other.slotId === slot.slot.id && other.uid !== item.uid,
+        )
+        if (occupant) { onNotice('这个槽位已经有容器了'); return }
+        if (item.hostId === device.instance.uid && item.slotId === slot.slot.id) return
+        if (item.hostId) onUnloadDevice(item.hostId, item.uid, item.slotId ?? '')
+        onLoadDevice(device.instance.uid, item.uid, slot.slot.id)
+        return
+      }
+    }
+    if (item.hostId && item.slotId) {
+      onUnloadDevice(item.hostId, item.uid, item.slotId)
+      return
+    }
+    onMoveItem(item.uid, preview.x, preview.y)
   }
 
   const onMouseUp = () => {
-    const dragging = draggingRef.current
-    const preview = movePreviewRef.current
-    if (dragging?.moved && preview) {
-      onMoveItem(dragging.uid, preview.x, preview.y)
-    }
-    draggingRef.current = null
-    updateMovePreview(null)
+    finishDrag()
   }
 
   const cancelDrag = () => {
     draggingRef.current = null
     updateMovePreview(null)
+    setHoverSlot(null)
+    if (pourRef.current) stopPour(false)
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (pourRef.current) stopPour(false)
+      draggingRef.current = null
+      updateMovePreview(null)
+      setHoverSlot(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (noticeIfReadOnly()) return
+    if (sessionRef.current.tool !== 'select') return
+    const { x, y } = toLocal(e.clientX, e.clientY)
+    const uid = hitTest(stateRef.current, x, y)
+    if (uid) onRequestSeal(uid)
   }
 
   const onDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
@@ -151,12 +408,15 @@ export function LabCanvas({
 
   const onDrop = (e: React.DragEvent<HTMLCanvasElement>) => {
     e.preventDefault()
+    if (noticeIfReadOnly()) return
     const itemId = e.dataTransfer.getData('text/plain') || externalDragItem
     setDragPreview(null)
     if (!itemId || !ITEM_MAP[itemId]) return
     const { x, y } = toLocal(e.clientX, e.clientY)
     onDropItem(itemId, x, y)
   }
+
+  const pourActive = Boolean(pourView)
 
   return (
     <div className="canvas-wrap" ref={wrapRef}>
@@ -165,12 +425,16 @@ export function LabCanvas({
         onMouseDown={onMouseDown}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
-        onMouseLeave={() => { cancelDrag(); setHoverUid(null) }}
+        onMouseLeave={() => { cancelDrag(); setHoverUid(null); onPointer(null) }}
+        onDoubleClick={onDoubleClick}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
+        onMouseUpCapture={() => { if (pourActive) stopPour(true) }}
       />
-      <div className="canvas-hint">拖动器材可移动位置 · 点击器材查看和操作</div>
+      <div className="canvas-hint">
+        {readOnly ? '回放查看中 · 只读' : '拖动器材移动 · 拖入摇床槽位 · 双击开合盖'}
+      </div>
     </div>
   )
 }
