@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>虚拟生物实验台 · 移液流程原型</title>
+<style>
+:root{
+  --bg:#F4F6F9;--panel:#FFFFFF;--line:#E4E8EE;--line-strong:#CDD5DF;--text:#1E2632;--muted:#6C7889;
+  --accent:#2F6FED;--accent-soft:#EAF1FE;--run:#1E9C6B;--run-soft:#E4F4EC;
+  --amber:#B7791F;--amber-soft:#FBF1DC;--danger:#D64545;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);
+}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0}
+body{font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg)}
+button,a{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.topbar{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.logo{width:28px;height:28px;border-radius:9px;background:var(--accent-soft);display:inline-flex;align-items:center;justify-content:center;color:var(--accent)}
+.proto{font-size:11px;padding:1px 8px;border-radius:999px;background:#FFF4D6;color:#8A5A00;font-weight:500}
+.spacer{flex:1}
+.btn{height:30px;padding:0 12px;border:1px solid var(--line-strong);background:#fff;border-radius:8px;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s;text-decoration:none}
+.btn:hover{background:#F6F8FB;border-color:#B9C3CF}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#255ED2}
+.btn.small{height:26px;padding:0 10px;font-size:12px}
+.step-nav{display:flex;align-items:center;gap:8px;padding-left:12px;border-left:1px solid var(--line);color:var(--muted)}
+.step-nav b{color:var(--text);font-variant-numeric:tabular-nums}
+.wrap{flex:1;display:grid;grid-template-columns:252px minmax(0,1fr) 300px;gap:14px;padding:14px;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.steps-panel{padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.panel-title{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.04em;margin:0 0 2px 2px}
+.step-btn{display:flex;gap:9px;align-items:flex-start;width:100%;padding:9px 10px;border:1px solid transparent;background:transparent;border-radius:10px;text-align:left;transition:background .15s,border-color .15s}
+.step-btn:hover{background:#F5F7FA}
+.step-btn.on{background:var(--accent-soft);border-color:#B7CCFA}
+.step-btn.done{background:#FAFBFC}
+.step-num{width:22px;height:22px;border-radius:50%;background:#EEF1F5;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none;margin-top:1px}
+.step-btn.on .step-num{background:var(--accent);color:#fff}
+.step-btn.done .step-num{background:var(--run-soft);color:var(--run)}
+.step-txt b{display:block;font-size:12.5px;font-weight:600;margin-bottom:1px}
+.step-txt span{display:block;font-size:11.5px;color:var(--muted);line-height:1.45}
+.steps-foot{margin-top:auto;padding:10px;border-radius:10px;background:#F7F9FB;font-size:11.5px;color:var(--muted)}
+.steps-foot b{color:var(--text)}
+.stage-card{position:relative;overflow:hidden;padding:10px;display:flex;flex-direction:column;min-height:0}
+.scene-wrap{position:relative;flex:1;min-height:360px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#F6F8FB 0%,#E8EDF3 100%)}
+svg.scene{display:block;width:100%;height:100%}
+.toolstrip{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:5px;padding:5px;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);backdrop-filter:blur(4px)}
+.tool{width:46px;height:46px;border:0;background:transparent;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--muted)}
+.tool svg{width:17px;height:17px}
+.tool span{font-size:10px}
+.tool.on{background:var(--accent-soft);color:var(--accent)}
+.tool:hover{background:#F3F5F8;color:var(--text)}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);min-width:250px;max-width:min(460px,80%);background:#fff;border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 10px 30px rgba(16,24,40,.12);padding:10px 14px;pointer-events:none}
+.hint h4{margin:0 0 2px;font-size:13px}
+.hint p{margin:0;color:var(--muted);font-size:12px}
+.hint .pill{display:inline-block;margin-top:6px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:11px}
+.hint .pill.amber{background:var(--amber-soft);color:var(--amber)}
+.hint .pill.green{background:var(--run-soft);color:var(--run)}
+.rule-bubble{position:absolute;right:18px;bottom:18px;max-width:260px;background:#FFFDF4;border:1px solid #EAD9A8;border-radius:12px;padding:9px 12px;box-shadow:var(--shadow);font-size:12px;color:#6B5417}
+.rule-bubble b{display:block;font-size:12px;color:#5B4A1E;margin-bottom:2px}
+.scene-caption{display:flex;align-items:center;gap:10px;padding:9px 4px 2px;font-size:12px;color:var(--muted)}
+.scene-caption b{color:var(--text)}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.side-card{padding:12px}
+.side-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:9px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--muted)}
+.kv b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:1px 8px;border-radius:999px;background:#EEF1F5;color:var(--muted)}
+.badge.green{background:var(--run-soft);color:var(--run)}
+.badge.amber{background:var(--amber-soft);color:var(--amber)}
+.badge.red{background:#FCEEEE;color:var(--danger)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.mini-timeline{display:flex;flex-direction:column;gap:7px}
+.mini-step{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:9px;background:#FAFBFC;font-size:12px}
+.mini-step .n{width:19px;height:19px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex:none}
+.mini-empty{font-size:12px;color:var(--muted);padding:8px;border:1px dashed var(--line-strong);border-radius:9px;text-align:center}
+.review{font-size:12px;color:var(--muted);line-height:1.6}
+.review ul{margin:0;padding-left:16px}
+.review li{margin:3px 0}
+.review b{color:var(--text)}
+.footer{padding:10px 18px 14px;color:var(--muted);font-size:11.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.footer code{background:#EEF1F5;border-radius:5px;padding:0 4px;color:#4B5768}
+@keyframes drop{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(18px);opacity:0}}
+.drop{animation:drop 1.1s ease-in infinite}
+@keyframes ripple{0%{opacity:.5;transform:scale(.9)}100%{opacity:0;transform:scale(1.25)}}
+.ripple{animation:ripple 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.bob{animation:bob 2.4s ease-in-out infinite}
+@media (max-width:1100px){.wrap{grid-template-columns:230px minmax(0,1fr)}.side{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.side-card{flex:1 1 260px}}
+@media (max-width:760px){.wrap{grid-template-columns:1fr}.steps-panel{order:2}.stage-card{order:1}.side{order:3}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h4M7 2v4.2L11.6 13a1 1 0 0 1-.9 1.5H5.3a1 1 0 0 1-.9-1.5L9 6.2V2"/></svg>
+      </span>
+      虚拟生物实验台
+      <span class="proto">原型 · 假数据</span>
+    </div>
+    <div class="step-nav">移液流程 <b id="top-step">1</b> / 7</div>
+    <div class="spacer"></div>
+    <a class="btn small" href="main-interface.html">← 主界面原型</a>
+    <button class="btn small" id="btn-reset">重置</button>
+    <button class="btn small" id="btn-play">自动播放</button>
+    <button class="btn primary small" id="btn-next">下一步 →</button>
+  </header>
+
+  <div class="wrap">
+    <aside class="card steps-panel">
+      <div class="panel-title">流程 A · 7 个状态</div>
+      <div id="step-list"></div>
+      <div class="steps-foot">
+        <b>哪些不算一步：</b>选择工具、装枪头、调量程、吸液、退枪头只改变工具会话，不进入时间线。只有排液提交记 1 条（spec 6.2.1）。
+      </div>
+    </aside>
+
+    <section class="card stage-card">
+      <div class="scene-wrap">
+        <svg class="scene" id="scene" viewBox="0 0 960 560" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="toolstrip" aria-label="工具条">
+          <button class="tool" data-tool="select" title="选择">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 2.5v10l2.6-2.4H10z"/></svg><span>选择</span>
+          </button>
+          <button class="tool on" data-tool="pipette" title="移液枪">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5 12.5 5.5M11 4 5.5 9.5M5.5 9.5l-2 3 3-2M7.5 7.5l3 3"/></svg><span>移液枪</span>
+          </button>
+          <button class="tool" data-tool="pour" title="倾倒">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 7.5 10.5 3l2.5 3.8L5.5 11.3zM3 7.5 5.5 11.3 4 13.5M12 12.5v1.5"/></svg><span>倾倒</span>
+          </button>
+        </div>
+        <div class="hint" id="hint"></div>
+        <div class="rule-bubble" id="rule-bubble" hidden></div>
+      </div>
+      <div class="scene-caption">
+        <b id="scene-title">选择移液枪</b>
+        <span id="scene-desc">光标变成移液枪，出现浮动提示。</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card side-card">
+        <div class="side-title">工具状态</div>
+        <div class="kv"><span>工具</span><b>P1000 移液枪</b></div>
+        <div class="kv"><span>量程</span><b>100–1000 μL</b></div>
+        <div class="kv"><span>当前量程</span><b id="v-volume">1000 μL</b></div>
+        <div class="kv"><span>枪头</span><b id="v-tip">未装</b></div>
+        <div class="kv"><span>内含</span><b id="v-held">0 μL</b></div>
+        <div class="kv"><span>目标余量</span><b id="v-remain">225 mL</b></div>
+      </div>
+
+      <div class="card side-card">
+        <div class="side-title">时间线</div>
+        <div class="mini-timeline" id="mini-timeline"></div>
+        <div class="review" style="margin-top:8px">装枪头、调量程、吸液、退枪头 <b>不进入</b> 时间线；只有第 6 步排液提交记 1 条。</div>
+      </div>
+
+      <div class="card side-card">
+        <div class="side-title">本页验证的旧界面问题</div>
+        <div class="review">
+          <ul>
+            <li><b>试剂瓶不再只是摆设</b>：它是移液 / 倾倒的来源，点击即可吸液。</li>
+            <li><b>不给设备显示加液模块</b>：加液只对容器出现，设备只显示设备操作。</li>
+            <li><b>不显示无效按钮</b>：摇瓶不出现「震荡」，摇床不出现「加液」。</li>
+            <li><b>枪头一次性</b>：用后变「已使用」，必须去枪头盒换新。</li>
+            <li><b>一次移液一条记录</b>：中途装枪头、调量程、吸液都不刷时间线。</li>
+            <li><b>目标提示</b>：排液前显示可排入体积与剩余容量。</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="footer">
+    <span>依据 spec 5.4 流程 A、6.2.1「一步」的边界、BR-13 / D-45。假数据，不含真实加液计算与规则判断。</span>
+    <span><code>docs/prototype/pipette-flow.html</code></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict'
+  const $ = (s, r) => (r || document).querySelector(s)
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+  const STEPS = [
+    {
+      title: '选择移液枪',
+      short: '光标变移液枪，出现浮动提示。',
+      hintTitle: '移液枪 · 量程 1000 μL',
+      hintLines: ['枪头：未装 · 内含 0 μL', '点击枪头盒装一支新枪头'],
+      pill: '工具会话',
+      tip: '未装', held: 0, volume: 1000, tipBox: false, bottleOpen: true, flaskHighlight: false,
+      target: '250 mL 摇瓶 · 现有 25 mL', timeline: 0, rule: false
+    },
+    {
+      title: '装新枪头',
+      short: '点击枪头盒，装上一支全新枪头。',
+      hintTitle: '枪头：全新',
+      hintLines: ['装枪头只改变工具会话', '这一步不进入时间线'],
+      pill: '不记一步',
+      tip: '全新', held: 0, volume: 1000, tipBox: true, bottleOpen: true, flaskHighlight: false,
+      target: '250 mL 摇瓶 · 现有 25 mL', timeline: 0, rule: false
+    },
+    {
+      title: '调量程',
+      short: '滚轮或拖动活塞，调到 1 mL。',
+      hintTitle: '量程 1000 μL',
+      hintLines: ['提示条与枪身刻度同步', '超量程会自动钳制'],
+      pill: '不记一步',
+      tip: '全新', held: 0, volume: 1000, tipBox: false, bottleOpen: true, flaskHighlight: false,
+      target: '250 mL 摇瓶 · 现有 25 mL', timeline: 0, rule: false
+    },
+    {
+      title: '从试剂瓶吸液',
+      short: '双击开盖，点击试剂瓶吸液。',
+      hintTitle: '吸液中 · 1 mL',
+      hintLines: ['吸入量 = min(量程, 源余量)', '源是库存瓶时取满量程，不减量'],
+      pill: '不记一步',
+      tip: '全新', held: 1000, volume: 1000, tipBox: false, bottleOpen: true, flaskHighlight: false,
+      target: '250 mL 摇瓶 · 现有 25 mL', timeline: 0, rule: false
+    },
+    {
+      title: '移到目标容器',
+      short: '摇瓶高亮，显示可排入体积与剩余容量。',
+      hintTitle: '可排入 1 mL',
+      hintLines: ['目标剩余容量 225 mL', '点击摇瓶排液；容量不够时按策略处理'],
+      pill: '目标高亮',
+      tip: '全新', held: 1000, volume: 1000, tipBox: false, bottleOpen: true, flaskHighlight: true,
+      target: '250 mL 摇瓶 · 剩余 225 mL', timeline: 0, rule: false
+    },
+    {
+      title: '排液提交',
+      short: '液滴落下，液面上升、颜色混合；这一步记 1 条。',
+      hintTitle: '排液中 · 提交 1 条',
+      hintLines: ['这一步提交时，命中的规则表现在出现', '时间线只增加 1 条'],
+      pill: '记 1 步',
+      tip: '全新', held: 0, volume: 1000, tipBox: false, bottleOpen: true, flaskHighlight: true,
+      target: '250 mL 摇瓶 · 现有 26 mL', timeline: 1, rule: true
+    },
+    {
+      title: '枪头已使用',
+      short: '枪头带残留色；先排余液，再弃去换新。',
+      hintTitle: '枪头已使用',
+      hintLines: ['有余液时先排入目标或弃去区', '点击弃去区丢枪头，再去枪头盒取新的'],
+      pill: '需要更换',
+      tip: '已使用', held: 200, volume: 1000, tipBox: false, bottleOpen: true, flaskHighlight: false,
+      target: '250 mL 摇瓶 · 现有 26 mL', timeline: 1, rule: true
+    }
+  ]
+
+  let current = 0
+  let playing = false
+  let playTimer = 0
+
+  function pipetteSvg(step) {
+    const positions = [
+      [310, 250, 18], [672, 396, 36], [310, 250, 18], [170, 348, 28],
+      [470, 338, 22], [470, 300, 22], [842, 360, 18]
+    ]
+    const [x, y, angle] = positions[current]
+    const tipColor = step.tip === '全新' || step.tip === '已使用' ? (step.held > 0 ? '#E2B458' : '#F8FAFC') : '#F8FAFC'
+    const residual = step.tip === '已使用' && step.held > 0
+    const tipPath = step.tip === '未装'
+      ? ''
+      : '<path d="M -7 -4 L 7 -4 L 2.2 48 L -2.2 48 Z" fill="#F8FAFC" stroke="#8FA3B8" stroke-width="1.6" stroke-linejoin="round"/>' +
+        (residual
+          ? '<path d="M -4.6 20 L 4.6 20 L 2.2 47 L -2.2 47 Z" fill="' + tipColor + '" opacity=".9"/>' +
+            '<text x="0" y="63" text-anchor="middle" font-size="10" fill="#D64545">余液 200 μL</text>'
+          : step.held > 0
+            ? '<path d="M -4.6 20 L 4.6 20 L 2.2 47 L -2.2 47 Z" fill="' + tipColor + '"/>'
+            : '')
+    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + angle + ')">' +
+      '<rect x="-5" y="-132" width="10" height="14" rx="3" fill="#2F6FED"/>' +
+      '<rect x="-9" y="-120" width="18" height="118" rx="9" fill="#fff" stroke="#5B6675" stroke-width="2.4"/>' +
+      '<rect x="-6" y="-92" width="12" height="26" rx="3" fill="#EEF1F5"/>' +
+      '<text x="0" y="-74" text-anchor="middle" font-size="9" fill="#5B6675">' + (step.volume / 1000).toFixed(1) + '</text>' +
+      tipPath +
+      (step.tip === '已使用'
+        ? '<g transform="translate(20 -112)"><rect x="-20" y="-10" width="40" height="18" rx="9" fill="#FCEEEE"/><text x="0" y="3" text-anchor="middle" font-size="10" fill="#D64545">已使用</text></g>'
+        : '') +
+      '</g>'
+  }
+
+  function bottleSvg(step) {
+    const x = 128, b = 470, hw = 34
+    const d = 'M ' + (x - hw) + ' ' + b + ' L ' + (x - hw) + ' ' + (b - 78) + ' Q ' + (x - hw) + ' ' + (b - 98) + ' ' + (x - hw + 15) + ' ' + (b - 103) +
+      ' L ' + (x - 16) + ' ' + (b - 110) + ' L ' + (x - 16) + ' ' + (b - 124) + ' L ' + (x + 16) + ' ' + (b - 124) + ' L ' + (x + 16) + ' ' + (b - 110) +
+      ' L ' + (x + hw - 15) + ' ' + (b - 103) + ' Q ' + (x + hw) + ' ' + (b - 98) + ' ' + (x + hw) + ' ' + (b - 78) + ' L ' + (x + hw) + ' ' + b + ' Z'
+    return '<g class="' + (step.bottleOpen ? 'selected' : '') + '">' +
+      '<ellipse cx="' + x + '" cy="' + (b + 5) + '" rx="38" ry="9" fill="rgba(30,40,60,.10)"/>' +
+      '<clipPath id="bottleClip"><path d="' + d + '"/></clipPath>' +
+      '<g clip-path="url(#bottleClip)"><rect x="' + (x - hw) + '" y="' + (b - 88) + '" width="' + (hw * 2) + '" height="92" fill="#E2B458"/>' +
+        '<ellipse cx="' + x + '" cy="' + (b - 88) + '" rx="' + (hw - 2) + '" ry="5" fill="#fff" opacity=".5"/></g>' +
+      '<path d="' + d + '" fill="rgba(255,255,255,.5)" stroke="#8FA3B8" stroke-width="3" stroke-linejoin="round"/>' +
+      (step.bottleOpen
+        ? '<ellipse cx="' + x + '" cy="' + (b - 124) + '" rx="16" ry="4" fill="#F8FAFC" stroke="#8FA3B8" stroke-width="2"/>'
+        : '<rect x="' + (x - 21) + '" y="' + (b - 146) + '" width="42" height="22" rx="5" fill="#3D6FD6"/>' +
+          '<path d="M ' + (x - 14) + ' ' + (b - 141) + 'v 12 M ' + (x - 4) + ' ' + (b - 141) + 'v 12 M ' + (x + 6) + ' ' + (b - 141) + 'v 12" stroke="#2E5AB8" stroke-width="1.6"/>') +
+      '<rect x="' + (x - 27) + '" y="' + (b - 76) + '" width="54" height="42" rx="4" fill="#fff" stroke="#DCE2EA"/>' +
+      '<path d="M ' + (x - 27) + ' ' + (b - 68) + 'h 54" stroke="#E2B458" stroke-width="7"/>' +
+      '<text x="' + x + '" y="' + (b - 48) + '" text-anchor="middle" font-size="11" fill="#1E2632">LB 培养基</text>' +
+      '<text x="' + x + '" y="' + (b + 25) + '" text-anchor="middle" font-size="12" fill="#6C7889">试剂瓶 · 库存充足</text>' +
+      '</g>'
+  }
+
+  function flaskSvg(step) {
+    const x = 474, baseY = 470, w = 128, h = 154
+    const nw = w * 0.3, bodyH = h * 0.62, shY = baseY - bodyH, topY = baseY - h
+    const d = 'M ' + (x - w / 2) + ' ' + baseY + ' L ' + (x + w / 2) + ' ' + baseY + ' L ' + (x + nw / 2) + ' ' + shY + ' L ' + (x + nw / 2) + ' ' + topY +
+      ' L ' + (x - nw / 2) + ' ' + topY + ' L ' + (x - nw / 2) + ' ' + shY + ' Z'
+    const ml = step.timeline > 0 ? 26 : 25
+    const frac = ml / 250
+    const yL = baseY - bodyH * frac
+    const rx = (w / 2) * (1 - (1 - nw / w) * ((baseY - yL) / bodyH))
+    const color = step.timeline > 0 && step.rule ? '#E2B458' : '#D8ECF7'
+    return '<g class="' + (step.flaskHighlight ? 'selected' : '') + '">' +
+      '<ellipse cx="' + x + '" cy="' + (baseY + 5) + '" rx="' + (w / 2 + 6) + '" ry="10" fill="rgba(30,40,60,.10)"/>' +
+      (step.flaskHighlight ? '<ellipse class="ripple" cx="' + x + '" cy="' + (baseY + 5) + '" rx="' + (w / 2 + 22) + '" ry="17" fill="none" stroke="#2F6FED" stroke-width="2"/>' : '') +
+      '<clipPath id="flaskClip"><path d="' + d + '"/></clipPath>' +
+      '<g clip-path="url(#flaskClip)">' +
+        '<rect x="' + (x - w / 2 - 2) + '" y="' + yL + '" width="' + (w + 4) + '" height="' + (baseY - yL + 4) + '" fill="' + color + '" opacity=".9"/>' +
+        '<ellipse cx="' + x + '" cy="' + yL + '" rx="' + Math.max(4, rx) + '" ry="4" fill="#fff" opacity=".55"/>' +
+      '</g>' +
+      '<path d="' + d + '" fill="rgba(255,255,255,.34)" stroke="#8FA3B8" stroke-width="3" stroke-linejoin="round"/>' +
+      '<ellipse cx="' + x + '" cy="' + topY + '" rx="' + nw / 2 + '" ry="4" fill="#F8FAFC" stroke="#8FA3B8" stroke-width="2"/>' +
+      '<text x="' + x + '" y="' + (baseY + 25) + '" text-anchor="middle" font-size="12" fill="#6C7889">250 mL 摇瓶</text>' +
+      '<text x="' + x + '" y="' + (baseY + 42) + '" text-anchor="middle" font-size="11" fill="#2F6FED">' + ml + ' mL / 250 mL</text>' +
+      '</g>'
+  }
+
+  function tipBoxSvg(step) {
+    const x = 646, y = 492
+    let dots = ''
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+      dots += '<circle cx="' + (x + 14 + c * 15) + '" cy="' + (y + 14 + r * 14) + '" r="4.2" fill="' + (step.tipBox ? '#DCEBFF' : '#EAF1FE') + '" stroke="#B7CCFA"/>'
+    }
+    return '<g class="' + (step.tipBox ? 'selected' : '') + '">' +
+      '<rect x="' + x + '" y="' + (y + 4) + '" width="104" height="44" rx="9" fill="rgba(30,40,60,.08)"/>' +
+      '<rect x="' + x + '" y="' + y + '" width="104" height="44" rx="9" fill="#fff" stroke="' + (step.tipBox ? '#2F6FED' : '#A9B5C3') + '" stroke-width="2.4"/>' + dots +
+      '<text x="' + (x + 52) + '" y="' + (y + 66) + '" text-anchor="middle" font-size="12" fill="#6C7889">枪头盒 · 点一次取一支新的</text>' +
+      '</g>'
+  }
+
+  function wasteSvg(step) {
+    const x = 850, b = 474
+    const d = 'M ' + (x - 30) + ' ' + (b - 84) + ' L ' + (x + 30) + ' ' + (b - 84) + ' L ' + (x + 23) + ' ' + b + ' L ' + (x - 23) + ' ' + b + ' Z'
+    return '<g class="' + (current === 6 ? 'selected' : '') + '">' +
+      '<ellipse cx="' + x + '" cy="' + (b + 4) + '" rx="34" ry="8" fill="rgba(30,40,60,.10)"/>' +
+      '<path d="' + d + '" fill="#fff" stroke="#D64545" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<rect x="' + (x - 35) + '" y="' + (b - 92) + '" width="70" height="9" rx="4" fill="#fff" stroke="#D64545" stroke-width="2.4"/>' +
+      '<path d="M ' + (x - 12) + ' ' + (b - 70) + 'v 52 M ' + x + ' ' + (b - 70) + 'v 52 M ' + (x + 12) + ' ' + (b - 70) + 'v 52" stroke="#F0B4B4" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<text x="' + x + '" y="' + (b + 25) + '" text-anchor="middle" font-size="12" fill="#6C7889">弃去区</text></g>'
+  }
+
+  function dropletSvg(step) {
+    if (current !== 5) return ''
+    return '<g><circle class="drop" cx="470" cy="338" r="4" fill="#E2B458"/>' +
+      '<ellipse class="ripple" cx="470" cy="452" rx="9" ry="3" fill="none" stroke="#E2B458" stroke-width="1.6"/></g>'
+  }
+
+  function gridSvg() {
+    let g = ''
+    for (let x = 40; x <= 940; x += 80) g += '<path d="M ' + x + ' 0V 560"/>'
+    for (let y = 20; y <= 560; y += 80) g += '<path d="M 40 ' + y + 'H 960"/>'
+    return '<g stroke="#9AA7B6" stroke-opacity=".09" stroke-width="1">' + g + '</g>'
+  }
+
+  function renderScene() {
+    const step = STEPS[current]
+    $('#scene').innerHTML =
+      gridSvg() +
+      '<ellipse cx="480" cy="516" rx="420" ry="28" fill="rgba(30,40,60,.035)"/>' +
+      bottleSvg(step) +
+      flaskSvg(step) +
+      tipBoxSvg(step) +
+      wasteSvg(step) +
+      dropletSvg(step) +
+      pipetteSvg(step)
+  }
+
+  function renderHint() {
+    const step = STEPS[current]
+    $('#hint').innerHTML =
+      '<h4>' + esc(step.hintTitle) + '</h4>' +
+      step.hintLines.map((line) => '<p>' + esc(line) + '</p>').join('') +
+      '<span class="pill ' + (step.timeline > 0 ? 'green' : step.tipBox ? 'amber' : '') + '">' + esc(step.pill) + '</span>'
+    const bubble = $('#rule-bubble')
+    if (step.rule) {
+      bubble.hidden = false
+      bubble.innerHTML = '<b>规则命中（假数据）</b>加入物匹配「LB 培养基」且目标含指示剂 → 液体变黄；时间线标注规则名。'
+    } else {
+      bubble.hidden = true
+    }
+  }
+
+  function renderSide() {
+    const step = STEPS[current]
+    $('#v-volume').textContent = step.volume + ' μL'
+    $('#v-tip').innerHTML = step.tip === '已使用'
+      ? '<span class="badge red"><span class="dot"></span>已使用</span>'
+      : step.tip === '全新'
+        ? '<span class="badge green"><span class="dot"></span>全新</span>'
+        : '<span class="badge">未装</span>'
+    $('#v-held').textContent = step.held + ' μL'
+    $('#v-remain').textContent = step.timeline > 0 ? '224 mL' : '225 mL'
+
+    const timeline = $('#mini-timeline')
+    if (step.timeline === 0) {
+      timeline.innerHTML = '<div class="mini-empty">还没有提交步骤<br>装枪头 / 调量程 / 吸液都不进时间线</div>'
+    } else {
+      timeline.innerHTML =
+        '<div class="mini-step"><span class="n">1</span><div>用移液枪将 <b>1 mL LB 培养基</b>从试剂瓶转移到 250 mL 摇瓶<br><span style="color:var(--muted)">命中规则：示例规则 A（假数据）</span></div></div>'
+    }
+
+    $('#scene-title').textContent = step.title
+    $('#scene-desc').textContent = step.short
+    $('#top-step').textContent = String(current + 1)
+  }
+
+  function renderSteps() {
+    $('#step-list').innerHTML = STEPS.map((step, i) =>
+      '<button class="step-btn ' + (i === current ? 'on' : i < current ? 'done' : '') + '" data-step="' + i + '">' +
+        '<span class="step-num">' + (i + 1) + '</span>' +
+        '<span class="step-txt"><b>' + esc(step.title) + '</b><span>' + esc(step.short) + '</span></span>' +
+      '</button>'
+    ).join('')
+  }
+
+  function render() {
+    renderSteps()
+    renderScene()
+    renderHint()
+    renderSide()
+  }
+
+  function go(step) {
+    current = Math.max(0, Math.min(STEPS.length - 1, step))
+    render()
+  }
+
+  $('#step-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-step]')
+    if (b) go(Number(b.dataset.step))
+  })
+  $('#btn-next').addEventListener('click', () => {
+    if (current >= STEPS.length - 1) { stopPlay(); go(0); return }
+    go(current + 1)
+  })
+  $('#btn-reset').addEventListener('click', () => { stopPlay(); go(0) })
+
+  function stopPlay() {
+    playing = false
+    clearInterval(playTimer)
+    $('#btn-play').textContent = '自动播放'
+  }
+  function startPlay() {
+    if (playing) { stopPlay(); return }
+    playing = true
+    $('#btn-play').textContent = '暂停播放'
+    playTimer = setInterval(() => {
+      if (current >= STEPS.length - 1) { stopPlay(); return }
+      go(current + 1)
+      if (current >= STEPS.length - 1) stopPlay()
+    }, 1800)
+  }
+  $('#btn-play').addEventListener('click', startPlay)
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { stopPlay(); go(current + 1) }
+    if (e.key === 'ArrowLeft') { stopPlay(); go(current - 1) }
+  })
+
+  render()
+})()
+</script>
+</body>
+</html>

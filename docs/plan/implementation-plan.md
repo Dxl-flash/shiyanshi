@@ -21,7 +21,7 @@
 | 提交 | 一个任务至少一次提交，提交信息带任务编号；每步结束打 tag |
 | 设计变更 | 先改 spec 并升版 → 再改 `data-formats.md` 等下位文档 → 再写测试 → 最后写实现 |
 
-**当前进度**：第 1 步技术验证已完成（tag `step1-spike`）；第 2 步内核重构已完成（tag `step2-core`）。S1-01～S1-06、S1-08 完成；S1-07（可选）未做，不影响出口；用户已确认视觉。第 2 步 S2-01～S2-12 全部完成，兼容层按 spec v1.6 的 D-65～D-69 处理；详见 `docs/test/reports/step-1.md`、`step-2.md`。下一步按 `docs/plan/coding-runbook.md` 的窗口 2 补两页原型。
+**当前进度**：第 1 步技术验证已完成（tag `step1-spike`）；第 2 步内核重构已完成（tag `step2-core`）。S1-01～S1-06、S1-08 完成；S1-07（可选）未做，不影响出口；用户已确认视觉。第 2 步 S2-01～S2-12 全部完成，兼容层按 spec v1.6 的 D-65～D-69 处理；详见 `docs/test/reports/step-1.md`、`step-2.md`。窗口 2 的两页原型已补（`docs/prototype/pipette-flow.html`、`timeline-delete.html`），待用户确认后进入第 3 步。
 
 ---
 
@@ -92,7 +92,7 @@
 
 ## 4. 第 3 步：可视化操作
 
-**前置**：按 P-02 补做「移液流程」「时间线与删除」两页原型（可在第 2 步期间做）。
+**前置**：P-02 两页原型已补（`docs/prototype/pipette-flow.html`、`timeline-delete.html`，2026-11-26），待用户确认后开始 S3-00～S3-10。
 
 | 编号 | 任务 | 依赖 | 验收 | 测试 | 规模 |
 |---|---|---|---|---|---|
@@ -234,3 +234,4 @@
 | 2026-11-26 | 第 1 步开工：测试框架、内容包、几何、2.5D 渲染、拖动事务完成；S1-04 截图待评审；S1-06 待补；报告见 `docs/test/reports/step-1.md` |
 | 2026-11-26 | 第 1 步完成：视觉（含多宁/Corning 尺寸、薄壁、立体透气盖）用户确认；S1-06 60.2 FPS / p95 16.7 ms；tag `step1-spike`；当前对话结束，第 2 步按窗口 1 开新对话 |
 | 2026-11-26 | 第 2 步完成：3 处缺陷、Part C 特征测试、领域层、命令与状态机、存档 v2 与 v1 迁移、旧界面切新入口；124 条单元测试、13 条端到端通过；tag `step2-core`；报告见 `docs/test/reports/step-2.md` |
+| 2026-11-26 | 窗口 2：补 `docs/prototype/pipette-flow.html`、`timeline-delete.html`；两页只做外观与交互流转，待用户确认后进入第 3 步 |

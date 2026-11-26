@@ -4,7 +4,7 @@
 >
 > 依据：spec v1.5、`docs/plan/implementation-plan.md`、`docs/test/reports/step-1.md`。
 >
-> 最后更新：2026-11-26。当前基线：**第 2 步内核重构已完成，tag `step2-core`**；下一步是**窗口 2：补两页原型（P-02）**。最新提交号以 `git log -1` 为准；每完成一个窗口，请按第 15 节更新本手册的“当前状态”。
+> 最后更新：2026-11-26。当前基线：**第 2 步内核重构已完成，tag `step2-core`；P-02 两页原型已补，待用户确认**。确认后下一步是**窗口 3：第 3 步可视化操作**。最新提交号以 `git log -1` 为准；每完成一个窗口，请按第 15 节更新本手册的“当前状态”。
 
 ---
 
@@ -14,8 +14,8 @@
 |---|---|---|---|
 | **0（已完成）** | 第 1 步技术验证收尾 | 视觉修订已提交 | tag `step1-spike`；`step-1.md` 通过 |
 | **1（已完成）** | 第 2 步内核重构 | `step1-spike` | tag `step2-core`；`step-2.md` |
-| **2（下一步）** | 补两页原型（P-02） | `step2-core` | 两个 HTML 原型，您确认 |
-| **3** | 第 3 步可视化操作 | 两页原型确认 | tag `step3-interaction`；`step-3.md` |
+| **2（已完成，待确认）** | 补两页原型（P-02） | `step2-core` | 两个 HTML 原型，您确认 |
+| **3（下一步）** | 第 3 步可视化操作 | 两页原型确认 | tag `step3-interaction`；`step-3.md` |
 | **4** | 第 4 步拟真画面 | `step3-interaction` | tag `step4-visual`；视觉基线 |
 | **5** | 第 5 步内容与配置 | `step4-visual` | tag `step5-content`；`step-5.md` |
 | **6** | 第 6 步规则接口与文档 | `step3` + `step5` | tag `step6-rules`；规则指南 |

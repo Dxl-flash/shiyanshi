@@ -11,7 +11,7 @@
 | 阶段 | 核心产出 | 文件 | 状态 |
 |---|---|---|---|
 | 1 需求分析 | 需求文档、用户故事 | `docs/spec/lab-simulator-spec.md` 第 1、2、4 节 | ✅ 完成 |
-| 2 原型图设计 | HTML 原型文件 | `docs/prototype/main-interface.html` | ✅ 主界面已通过（P-01）；其余页面待 P-02 |
+| 2 原型图设计 | HTML 原型文件 | `docs/prototype/main-interface.html`、`pipette-flow.html`、`timeline-delete.html` | ✅ 主界面已通过（P-01）；P-02 两页已补，待用户确认；其余按需 |
 | 3 业务设计 | 设计文档、存储设计、接口设计、术语表 | spec 第 6、7 节、附录 A；`docs/design/` 下三份下位规范 | 🟡 数据格式与尺寸已确认；视觉规范待第 1、4 步验证 |
 | 4 编码 | 项目代码、任务拆解 | `src/`；`docs/plan/implementation-plan.md` | 🟡 第 1 步已完成（tag `step1-spike`）；第 2 步已完成（tag `step2-core`）；第 3 步未开始 |
 | 5 测试 | 测试用例、测试报告 | `docs/test/test-plan.md`、`docs/test/test-cases.md`、`docs/test/reports/step-1.md`、`step-2.md`；spec 第 8 节 | 🟡 计划与用例已评审；第 1、2 步报告通过；Part C 特征测试已落地 |
@@ -30,6 +30,8 @@
 | 文档 | 内容 | 什么时候看 |
 |---|---|---|
 | `docs/prototype/main-interface.html` | 浅色系主界面原型，假数据、可点击 | 第 3 步开工前；P-02 补其余页面时 |
+| `docs/prototype/pipette-flow.html` | 移液流程 7 个状态：装枪头、调量程、吸液、排液、弃枪头；假数据、可点击 | 第 3 步移液工具实现前 |
+| `docs/prototype/timeline-delete.html` | 时间线悬停菜单、删除、恢复、失效、从这里继续、回放查看；假数据、可点击 | 第 3 步时间线菜单实现前 |
 
 ### 业务设计（下位规范）
 

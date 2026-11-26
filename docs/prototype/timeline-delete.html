@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>虚拟生物实验台 · 时间线与删除原型</title>
+<style>
+:root{
+  --bg:#F4F6F9;--panel:#FFFFFF;--line:#E4E8EE;--line-strong:#CDD5DF;--text:#1E2632;--muted:#6C7889;
+  --accent:#2F6FED;--accent-soft:#EAF1FE;--run:#1E9C6B;--run-soft:#E4F4EC;
+  --amber:#B7791F;--amber-soft:#FBF1DC;--danger:#D64545;--danger-soft:#FCEEEE;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);
+}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0}
+body{font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg)}
+button,a{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.topbar{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.logo{width:28px;height:28px;border-radius:9px;background:var(--accent-soft);display:inline-flex;align-items:center;justify-content:center;color:var(--accent)}
+.proto{font-size:11px;padding:1px 8px;border-radius:999px;background:#FFF4D6;color:#8A5A00;font-weight:500}
+.spacer{flex:1}
+.btn{height:30px;padding:0 12px;border:1px solid var(--line-strong);background:#fff;border-radius:8px;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s;text-decoration:none}
+.btn:hover{background:#F6F8FB;border-color:#B9C3CF}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#255ED2}
+.btn.small{height:26px;padding:0 10px;font-size:12px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.wrap{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:14px;padding:14px;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.main-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.scene-card{padding:12px;display:flex;flex-direction:column;gap:10px}
+.scene-head{display:flex;align-items:center;gap:8px}
+.scene-head .title{font-weight:600}
+.scene-head .sub{color:var(--muted);font-size:12px}
+.scene-wrap{position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#F6F8FB 0%,#E8EDF3 100%);min-height:300px}
+svg.scene{display:block;width:100%;height:100%}
+.status-row{display:flex;gap:8px;flex-wrap:wrap}
+.status{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);background:#F6F8FA;border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.status b{color:var(--text);font-weight:600}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.status.green{background:var(--run-soft);color:var(--run);border-color:#CBE8D9}
+.status.amber{background:var(--amber-soft);color:var(--amber);border-color:#EAD9A8}
+.status.red{background:var(--danger-soft);color:var(--danger);border-color:#F3C9C9}
+
+.timeline-card{padding:12px 12px 10px}
+.tl-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.tl-title{font-weight:600}
+.tl-pos{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.tl-steps{display:flex;align-items:center;gap:0;overflow-x:auto;padding:20px 2px 8px;min-height:82px}
+.step{position:relative;flex:none;display:flex;align-items:center;gap:7px;height:38px;padding:0 13px 0 6px;border:1px solid var(--line);background:#fff;border-radius:999px;font-size:12px;white-space:nowrap;cursor:default;transition:border-color .15s,background .15s,opacity .15s}
+.step::after{content:"";position:absolute;left:100%;width:24px;height:2px;background:var(--line-strong)}
+.step:last-child::after{display:none}
+.step .idx{width:23px;height:23px;border-radius:50%;background:#EEF1F5;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+.step .kind{color:var(--muted)}
+.step:hover{border-color:var(--line-strong)}
+.step.current{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.step.current .idx{background:var(--accent);color:#fff}
+.step.replay{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.step.deleted{opacity:.46;text-decoration:line-through;background:#FAFBFC}
+.step.deleted .idx{background:#E7EBF0;color:#8A96A6}
+.step.invalid{border-color:#E8C97A;background:var(--amber-soft)}
+.step.invalid .kind,.step.invalid .status-badge{color:var(--amber)}
+.step.invalid .idx{background:#F2DFB4;color:var(--amber)}
+.status-badge{font-size:10px;padding:1px 6px;border-radius:999px;background:#EEF1F5;color:var(--muted)}
+.step.deleted .status-badge{background:#E7EBF0;color:#8A96A6}
+.step.invalid .status-badge{background:#F6E6C5;color:var(--amber)}
+.step.replay .status-badge{background:#DCEBFF;color:var(--accent)}
+.tl-foot{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px;padding-top:4px}
+.tl-foot b{color:var(--text)}
+.replay-bar{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border:1px solid #C9D9FB;color:var(--accent);border-radius:10px;padding:7px 10px;font-size:12px;margin:8px 0 2px}
+.replay-bar[hidden]{display:none}
+.replay-bar .spacer{flex:1}
+
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.side-card{padding:12px}
+.side-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px}
+.side-title .tag{font-size:10px;background:#EEF1F5;color:var(--muted);border-radius:999px;padding:1px 6px;font-weight:500}
+.guide{display:flex;flex-direction:column;gap:7px}
+.guide-item{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:9px;background:#FAFBFC;font-size:12px}
+.guide-item .n{width:19px;height:19px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex:none}
+.guide-item b{font-weight:600}
+.review{font-size:12px;color:var(--muted);line-height:1.6}
+.review ul{margin:0;padding-left:16px}
+.review li{margin:3px 0}
+.review b{color:var(--text)}
+.menu-table{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.menu-row{display:grid;grid-template-columns:82px 1fr;gap:8px;align-items:start}
+.menu-tag{display:inline-flex;align-items:center;justify-content:center;border-radius:7px;padding:2px 6px;font-size:11px;background:#EEF1F5;color:var(--muted);white-space:nowrap}
+.menu-tag.blue{background:var(--accent-soft);color:var(--accent)}
+.menu-tag.amber{background:var(--amber-soft);color:var(--amber)}
+.menu-tag.red{background:var(--danger-soft);color:var(--danger)}
+.footer{padding:8px 18px 14px;color:var(--muted);font-size:11.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.footer code{background:#EEF1F5;border-radius:5px;padding:0 4px;color:#4B5768}
+
+/* menu */
+.step-menu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.16);padding:4px;min-width:128px}
+.step-menu[hidden]{display:none}
+.step-menu button{border:0;background:transparent;border-radius:6px;padding:5px 10px;text-align:left;white-space:nowrap;font-size:12px}
+.step-menu button:hover{background:#F3F5F8}
+.step-menu button.danger{color:var(--danger)}
+.step-menu button.danger:hover{background:var(--danger-soft)}
+.step-menu button.muted{color:var(--muted)}
+
+/* modal & toast */
+.mask{position:fixed;inset:0;background:rgba(30,38,50,.35);display:flex;align-items:center;justify-content:center;z-index:70}
+.mask[hidden]{display:none}
+.modal{width:440px;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(16,24,40,.22);padding:18px 20px}
+.modal h3{margin:0 0 4px;font-size:16px}
+.modal p{margin:0 0 14px;color:var(--muted);font-size:12px}
+.field{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.field label{width:52px;color:var(--muted);font-size:12px;flex:none}
+.inp{flex:1;height:32px;border:1px solid var(--line-strong);border-radius:8px;padding:0 9px;font:inherit;min-width:0}
+.inp:focus{outline:2px solid #B7CCFA;border-color:var(--accent)}
+select.inp{flex:none;width:84px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#1E2632;color:#fff;padding:8px 14px;border-radius:10px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:80}
+.toast.show{opacity:1}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}.side{flex-direction:row;flex-wrap:wrap}.side-card{flex:1 1 260px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h4M7 2v4.2L11.6 13a1 1 0 0 1-.9 1.5H5.3a1 1 0 0 1-.9-1.5L9 6.2V2"/></svg>
+      </span>
+      虚拟生物实验台
+      <span class="proto">原型 · 假数据</span>
+    </div>
+    <div style="padding-left:12px;border-left:1px solid var(--line);color:var(--muted)">时间线与删除</div>
+    <div class="spacer"></div>
+    <a class="btn small" href="main-interface.html">← 主界面原型</a>
+    <button class="btn small" id="btn-undo">↶ 撤销</button>
+    <button class="btn small" id="btn-wait">＋ 添加等待说明</button>
+    <button class="btn small" id="btn-reset">重置</button>
+  </header>
+
+  <div class="wrap">
+    <div class="main-col">
+      <section class="card scene-card">
+        <div class="scene-head">
+          <span class="title">台面状态</span>
+          <span class="sub" id="scene-sub">删除某一步后，后面的步骤会自动重新演算。</span>
+          <span class="spacer"></span>
+          <span class="status" id="cursor-status"><span class="dot" style="background:var(--accent)"></span>编辑模式</span>
+        </div>
+        <div class="scene-wrap">
+          <svg class="scene" id="scene" viewBox="0 0 760 340" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <div class="status-row" id="status-row"></div>
+      </section>
+
+      <section class="card timeline-card">
+        <div class="tl-head">
+          <span class="tl-title">时间线</span>
+          <span class="tl-pos" id="tl-pos">6 步</span>
+          <span class="spacer"></span>
+          <span class="status" id="tl-hint"><span class="dot" style="background:var(--run)"></span>悬停步骤，选择回放 / 继续 / 删除</span>
+        </div>
+        <div class="replay-bar" id="replay-bar" hidden>
+          <span>👁 回放查看：画面切到该步之后，时间线不变，此时不能操作。</span>
+          <span class="spacer"></span>
+          <button class="btn small" id="btn-exit-replay">退出回放</button>
+        </div>
+        <div class="tl-steps" id="tl-steps"></div>
+        <div class="tl-foot">
+          <span>已删除的步骤变灰；因依赖被删而无法执行的步骤标为 <b style="color:var(--amber)">已失效</b>。</span>
+          <span class="spacer"></span>
+          <span>删除/恢复不新增步骤，只改标记。</span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side">
+      <div class="card side-card">
+        <div class="side-title">现在可以试 <span class="tag">假数据</span></div>
+        <div class="guide">
+          <div class="guide-item"><span class="n">1</span><div>把鼠标移到 <b>第 2 步「打开试剂瓶盖」</b>，点「删除此步」：第 3 步加液会变成 <b style="color:var(--amber)">已失效</b>。</div></div>
+          <div class="guide-item"><span class="n">2</span><div>再点第 2 步的「恢复此步」：第 3 步会自动恢复有效，摇瓶里重新出现 10 mL 液体。</div></div>
+          <div class="guide-item"><span class="n">3</span><div>在第 3 步点「从这里继续」：第 4–6 步被移除；点顶栏「撤销」可以把它们找回来。</div></div>
+          <div class="guide-item"><span class="n">4</span><div>任意步骤点「回放查看」：出现蓝色回放条，时间线不变，操作被阻止；点「退出回放」回到编辑。</div></div>
+        </div>
+      </div>
+
+      <div class="card side-card">
+        <div class="side-title">三种菜单的区别</div>
+        <div class="menu-table">
+          <div class="menu-row"><span class="menu-tag blue">回放查看</span><div>只把画面切到这一步之后；时间线不动，不能操作；退出后回到原处。</div></div>
+          <div class="menu-row"><span class="menu-tag amber">从这里继续</span><div>移除这一步之后的步骤，进入编辑模式；可以撤销。</div></div>
+          <div class="menu-row"><span class="menu-tag red">删除此步</span><div>只去掉这一步，后面的步骤自动重算；无法执行的标为「已失效」；可以撤销。</div></div>
+          <div class="menu-row"><span class="menu-tag">恢复此步</span><div>已删除步骤的菜单；恢复后，依赖它的失效步骤自动恢复有效。</div></div>
+        </div>
+      </div>
+
+      <div class="card side-card">
+        <div class="side-title">本页验证的旧界面问题</div>
+        <div class="review">
+          <ul>
+            <li><b>以前只能撤销/重做</b>，不能删除某一步；录错一步只能整段重来。</li>
+            <li><b>删除后后续步骤不会自动失效/恢复</b>；旧版没有「已失效」这个概念。</li>
+            <li><b>「回放查看」和「从这里继续」混在一起</b>；旧版只有一个跳转滑块。</li>
+            <li><b>没有等待说明入口</b>；培养 12 h 只能写在备注里。</li>
+            <li><b>规则命中的步骤没有标注</b>；第 6 步规则接口上线后，时间线要能看出哪一步命中了规则。</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="footer">
+    <span>依据 spec 5.3（时间线悬停菜单）、6.2.1（哪些操作算一步）、BR-15、US-41 / US-44。假数据，不含真实重放引擎。</span>
+    <span><code>docs/prototype/timeline-delete.html</code></span>
+  </footer>
+</div>
+
+<div class="step-menu" id="menu" hidden></div>
+
+<div class="mask" id="wait-modal" hidden>
+  <div class="modal" role="dialog" aria-label="添加等待说明">
+    <h3>添加等待说明</h3>
+    <p>它只记录一句说明，不计算实验时间，不设倒计时。</p>
+    <div class="field"><label for="wait-num">时长</label><input class="inp" id="wait-num" value="12" type="number" min="1"><select class="inp" id="wait-unit"><option>小时</option><option>分钟</option><option>秒</option></select></div>
+    <div class="field"><label for="wait-text">说明</label><input class="inp" id="wait-text" value="37 ℃ 摇床培养"></div>
+    <div class="modal-actions">
+      <button class="btn" id="wait-cancel">取消</button>
+      <button class="btn primary" id="wait-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict'
+  const $ = (s, r) => (r || document).querySelector(s)
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const clone = (value) => JSON.parse(JSON.stringify(value))
+
+  const BASE_STEPS = [
+    { id: 's1', kind: '放置', text: '放置 250 mL 摇瓶', op: 'place' },
+    { id: 's2', kind: '开盖', text: '打开试剂瓶盖', op: 'open' },
+    { id: 's3', kind: '移液', text: '加入 10 mL LB 培养基', op: 'add' },
+    { id: 's4', kind: '移动', text: '移动摇瓶', op: 'move' },
+    { id: 's5', kind: '封口', text: '盖透气膜', op: 'cap' },
+    { id: 's6', kind: '说明', text: '37 ℃ 摇床培养 12 h', op: 'wait' }
+  ]
+
+  let steps = clone(BASE_STEPS)
+  let history = []
+  let replayIndex = null
+  let menuStep = null
+  let hideTimer = 0
+  let toastTimer = 0
+
+  function toast(msg) {
+    const el = $('#toast')
+    el.textContent = msg
+    el.classList.add('show')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200)
+  }
+
+  function pushHistory() {
+    history.push(clone(steps))
+    if (history.length > 30) history.shift()
+  }
+
+  /**
+   * 原型用的轻量演算：只决定「这一步还有没有效」和台面状态，
+   * 不是产品业务逻辑。真实规则见 spec 6.2.1 / BR-15。
+   */
+  function compute() {
+    const state = { flask: false, bottleOpen: false, cap: 'none', volume: 0, wait: null }
+    const out = []
+    for (const step of steps) {
+      if (step.deleted) {
+        out.push({ ...step, status: 'deleted' })
+        continue
+      }
+      let valid = true
+      if (step.op === 'place') {
+        if (state.flask) valid = false
+        else { state.flask = true; state.cap = 'none'; state.volume = 0 }
+      } else if (step.op === 'open') {
+        // 试剂瓶的盖是独立的；开盖不依赖摇瓶。
+        state.bottleOpen = true
+      } else if (step.op === 'add') {
+        if (!state.flask || !state.bottleOpen) valid = false
+        else state.volume += 10
+      } else if (step.op === 'move') {
+        if (!state.flask) valid = false
+      } else if (step.op === 'cap') {
+        if (!state.flask) valid = false
+        else state.cap = 'closed'
+      } else if (step.op === 'wait') {
+        state.wait = step.text
+      }
+      out.push({ ...step, status: valid ? 'done' : 'invalid' })
+    }
+    return { steps: out, state }
+  }
+
+  function stateAt(index) {
+    const subset = steps.slice(0, index + 1)
+    const state = { flask: false, bottleOpen: false, cap: 'none', volume: 0, wait: null }
+    for (const step of subset) {
+      if (step.deleted) continue
+      if (step.op === 'place' && !state.flask) { state.flask = true; state.cap = 'none'; state.volume = 0 }
+      else if (step.op === 'open') state.bottleOpen = true
+      else if (step.op === 'add' && state.flask && state.bottleOpen) state.volume += 10
+      else if (step.op === 'cap' && state.flask) state.cap = 'closed'
+      else if (step.op === 'wait') state.wait = step.text
+    }
+    return state
+  }
+
+  function bottleSvg(state) {
+    const x = 150, b = 258, hw = 32
+    const d = 'M ' + (x - hw) + ' ' + b + ' L ' + (x - hw) + ' ' + (b - 78) + ' Q ' + (x - hw) + ' ' + (b - 98) + ' ' + (x - hw + 15) + ' ' + (b - 103) +
+      ' L ' + (x - 15) + ' ' + (b - 110) + ' L ' + (x - 15) + ' ' + (b - 124) + ' L ' + (x + 15) + ' ' + (b - 124) + ' L ' + (x + 15) + ' ' + (b - 110) +
+      ' L ' + (x + hw - 15) + ' ' + (b - 103) + ' Q ' + (x + hw) + ' ' + (b - 98) + ' ' + (x + hw) + ' ' + (b - 78) + ' L ' + (x + hw) + ' ' + b + ' Z'
+    return '<g>' +
+      '<ellipse cx="' + x + '" cy="' + (b + 5) + '" rx="36" ry="9" fill="rgba(30,40,60,.10)"/>' +
+      '<clipPath id="bottleClip"><path d="' + d + '"/></clipPath>' +
+      '<g clip-path="url(#bottleClip)"><rect x="' + (x - hw) + '" y="' + (b - 88) + '" width="' + (hw * 2) + '" height="92" fill="#E2B458"/>' +
+        '<ellipse cx="' + x + '" cy="' + (b - 88) + '" rx="' + (hw - 2) + '" ry="5" fill="#fff" opacity=".5"/></g>' +
+      '<path d="' + d + '" fill="rgba(255,255,255,.5)" stroke="#8FA3B8" stroke-width="3" stroke-linejoin="round"/>' +
+      (state.bottleOpen
+        ? '<ellipse cx="' + x + '" cy="' + (b - 124) + '" rx="16" ry="4" fill="#F8FAFC" stroke="#8FA3B8" stroke-width="2"/>'
+        : '<rect x="' + (x - 20) + '" y="' + (b - 146) + '" width="40" height="22" rx="5" fill="#3D6FD6"/>' +
+          '<path d="M ' + (x - 13) + ' ' + (b - 141) + 'v 12 M ' + (x - 3) + ' ' + (b - 141) + 'v 12 M ' + (x + 7) + ' ' + (b - 141) + 'v 12" stroke="#2E5AB8" stroke-width="1.6"/>') +
+      '<rect x="' + (x - 26) + '" y="' + (b - 76) + '" width="52" height="42" rx="4" fill="#fff" stroke="#DCE2EA"/>' +
+      '<path d="M ' + (x - 26) + ' ' + (b - 68) + 'h 52" stroke="#E2B458" stroke-width="7"/>' +
+      '<text x="' + x + '" y="' + (b - 48) + '" text-anchor="middle" font-size="11" fill="#1E2632">LB 培养基</text>' +
+      '<text x="' + x + '" y="' + (b + 25) + '" text-anchor="middle" font-size="12" fill="#6C7889">试剂瓶 · ' + (state.bottleOpen ? '已开盖' : '已盖') + '</text>' +
+      '</g>'
+  }
+
+  function flaskSvg(state, replay) {
+    if (!state.flask) {
+      return '<g opacity=".6">' +
+        '<rect x="250" y="118" width="230" height="150" rx="18" fill="none" stroke="#C3CCD6" stroke-width="2" stroke-dasharray="7 6"/>' +
+        '<text x="365" y="200" text-anchor="middle" font-size="14" fill="#8A96A6">台面上没有摇瓶</text>' +
+        '<text x="365" y="222" text-anchor="middle" font-size="12" fill="#A6B1BF">删除「放置」步骤后，后续步骤会失效</text></g>'
+    }
+    const x = 365, baseY = 258, w = 126, h = 150
+    const nw = w * 0.3, bodyH = h * 0.62, shY = baseY - bodyH, topY = baseY - h
+    const d = 'M ' + (x - w / 2) + ' ' + baseY + ' L ' + (x + w / 2) + ' ' + baseY + ' L ' + (x + nw / 2) + ' ' + shY + ' L ' + (x + nw / 2) + ' ' + topY +
+      ' L ' + (x - nw / 2) + ' ' + topY + ' L ' + (x - nw / 2) + ' ' + shY + ' Z'
+    const frac = state.volume / 250
+    const yL = baseY - bodyH * frac
+    const capClosed = state.cap === 'closed'
+    return '<g>' +
+      '<ellipse cx="' + x + '" cy="' + (baseY + 6) + '" rx="74" ry="10" fill="rgba(30,40,60,.10)"/>' +
+      (capClosed ? '<ellipse cx="' + x + '" cy="' + (topY - 2) + '" rx="31" ry="7" fill="#E9EDF3" stroke="#A9B5C3" stroke-width="2" stroke-dasharray="4 3"/>' : '') +
+      '<clipPath id="flaskClip"><path d="' + d + '"/></clipPath>' +
+      '<g clip-path="url(#flaskClip)">' +
+        (state.volume > 0
+          ? '<rect x="' + (x - w / 2 - 2) + '" y="' + yL + '" width="' + (w + 4) + '" height="' + (baseY - yL + 4) + '" fill="#E4CF76" opacity=".92"/>' +
+            '<ellipse cx="' + x + '" cy="' + yL + '" rx="' + (w * 0.28) + '" ry="4" fill="#fff" opacity=".55"/>'
+          : '') +
+      '</g>' +
+      '<path d="' + d + '" fill="rgba(255,255,255,.34)" stroke="#8FA3B8" stroke-width="3" stroke-linejoin="round"/>' +
+      '<ellipse cx="' + x + '" cy="' + topY + '" rx="' + nw / 2 + '" ry="4" fill="#F8FAFC" stroke="#8FA3B8" stroke-width="2"/>' +
+      '<rect x="' + (x - 31) + '" y="' + (baseY - 45) + '" width="62" height="21" rx="3" fill="#FFFDF4" stroke="#DCD2B4"/>' +
+      '<text x="' + x + '" y="' + (baseY - 30) + '" text-anchor="middle" font-size="11" fill="#5B4A1E">' + (replay ? '回放状态' : '实验组 1') + '</text>' +
+      '<text x="' + x + '" y="' + (baseY + 26) + '" text-anchor="middle" font-size="12" fill="#6C7889">250 mL 摇瓶</text>' +
+      '<text x="' + x + '" y="' + (baseY + 43) + '" text-anchor="middle" font-size="11" fill="#2F6FED">' + state.volume + ' mL / 250 mL</text>' +
+      '</g>'
+  }
+
+  function waitNoteSvg(state) {
+    if (!state.wait) return ''
+    return '<g transform="translate(548 74)">' +
+      '<rect x="0" y="0" width="168" height="86" rx="10" fill="#FFFDF4" stroke="#EAD9A8" stroke-width="1.6"/>' +
+      '<path d="M0 22h168" stroke="#F0E2BC"/>' +
+      '<text x="12" y="15" font-size="11" fill="#9A7B28">等待说明 · 不计算时间</text>' +
+      '<text x="12" y="44" font-size="12" fill="#5B4A1E">' + esc(state.wait.replace(/^等待说明「|」$/g, '')) + '</text>' +
+      '<text x="12" y="66" font-size="11" fill="#A88C48">视频字幕会显示这句话</text>' +
+      '</g>'
+  }
+
+  function renderScene() {
+    const computed = compute()
+    const state = replayIndex === null ? computed.state : stateAt(replayIndex)
+    let grid = ''
+    for (let x = 20; x <= 760; x += 60) grid += '<path d="M ' + x + ' 0V 340"/>'
+    for (let y = 10; y <= 340; y += 60) grid += '<path d="M 0 ' + y + 'H 760"/>'
+    $('#scene').innerHTML =
+      '<g stroke="#9AA7B6" stroke-opacity=".08" stroke-width="1">' + grid + '</g>' +
+      '<ellipse cx="380" cy="300" rx="330" ry="26" fill="rgba(30,40,60,.035)"/>' +
+      bottleSvg(state) +
+      flaskSvg(state, replayIndex !== null) +
+      waitNoteSvg(state) +
+      (replayIndex !== null
+        ? '<rect x="18" y="16" width="170" height="26" rx="13" fill="#EAF1FE" stroke="#C9D9FB"/><text x="103" y="33" text-anchor="middle" font-size="11" fill="#2F6FED">回放查看 · 只读</text>'
+        : '')
+
+    const caps = { none: '开口', open: '开口', closed: '已封口' }
+    $('#status-row').innerHTML =
+      '<span class="status ' + (state.flask ? 'green' : 'red') + '"><span class="dot"></span>摇瓶：<b>' + (state.flask ? '在台面' : '不存在') + '</b></span>' +
+      '<span class="status ' + (state.bottleOpen ? 'green' : '') + '"><span class="dot"></span>瓶盖：<b>' + (state.bottleOpen ? '已开' : '已盖') + '</b></span>' +
+      '<span class="status ' + (state.flask ? (state.cap === 'closed' ? 'green' : '') : 'red') + '"><span class="dot"></span>摇瓶封口：<b>' + (state.flask ? caps[state.cap] : '—') + '</b></span>' +
+      '<span class="status ' + (state.volume > 0 ? 'green' : '') + '"><span class="dot"></span>液体：<b>' + state.volume + ' mL</b></span>' +
+      '<span class="status ' + (state.wait ? 'green' : '') + '"><span class="dot"></span>说明：<b>' + (state.wait ? '有' : '无') + '</b></span>' +
+      (replayIndex !== null ? '<span class="status amber"><span class="dot"></span>回放中，操作被阻止</span>' : '')
+
+    $('#cursor-status').innerHTML = replayIndex === null
+      ? '<span class="dot" style="background:var(--accent)"></span>编辑模式'
+      : '<span class="dot" style="background:var(--amber)"></span>回放模式（只读）'
+    $('#scene-sub').textContent = replayIndex === null
+      ? '删除某一步后，后面的步骤会自动重新演算。'
+      : '正在看第 ' + (replayIndex + 1) + ' 步之后的状态；退出回放后回到原处。'
+  }
+
+  function stepMenuHtml(step) {
+    if (step.status === 'deleted') return '<button data-restore>恢复此步</button>'
+    if (step.status === 'invalid') {
+      return '<button data-replay>回放查看</button>' +
+        '<button class="muted" disabled title="已失效的步骤不能作为继续点">从这里继续</button>' +
+        '<button class="danger" data-del>删除此步</button>'
+    }
+    return '<button data-replay>回放查看</button><button data-continue>从这里继续</button><button class="danger" data-del>删除此步</button>'
+  }
+
+  function renderTimeline() {
+    const computed = compute()
+    $('#tl-pos').textContent = steps.length + ' 步'
+    $('#tl-steps').innerHTML = computed.steps.map((step, i) => {
+      const classes = ['step']
+      if (step.status === 'deleted') classes.push('deleted')
+      if (step.status === 'invalid') classes.push('invalid')
+      if (replayIndex === i) classes.push('replay', 'current')
+      if (replayIndex === null && i === steps.length - 1) classes.push('current')
+      const badge = step.status === 'deleted' ? '<span class="status-badge">已删除</span>'
+        : step.status === 'invalid' ? '<span class="status-badge">已失效</span>'
+        : replayIndex === i ? '<span class="status-badge">回放查看</span>' : ''
+      return '<div class="' + classes.join(' ') + '" data-step="' + i + '">' +
+        '<span class="idx">' + (i + 1) + '</span>' +
+        '<span class="kind">' + esc(step.kind) + '</span>' +
+        '<span>' + esc(step.text) + '</span>' +
+        badge +
+        '</div>'
+    }).join('')
+
+    if (replayIndex !== null) {
+      $('#replay-bar').hidden = false
+      $('#tl-hint').innerHTML = '<span class="dot" style="background:var(--amber)"></span>回放中：先退出回放再编辑'
+    } else {
+      $('#replay-bar').hidden = true
+      $('#tl-hint').innerHTML = '<span class="dot" style="background:var(--run)"></span>悬停步骤，选择回放 / 继续 / 删除'
+    }
+  }
+
+  function renderAll() {
+    renderScene()
+    renderTimeline()
+  }
+
+  function hideMenu() {
+    clearTimeout(hideTimer)
+    $('#menu').hidden = true
+    menuStep = null
+  }
+  function showMenu(chip) {
+    const index = Number(chip.dataset.step)
+    if (replayIndex !== null) {
+      toast('回放中，先退出回放再操作')
+      return
+    }
+    if (menuStep === index) return
+    hideMenu()
+    menuStep = index
+    const computed = compute()
+    const step = computed.steps[index]
+    const menu = $('#menu')
+    menu.innerHTML = stepMenuHtml(step)
+    menu.hidden = false
+    const rect = chip.getBoundingClientRect()
+    const menuRect = menu.getBoundingClientRect()
+    let left = rect.left + rect.width / 2 - menuRect.width / 2
+    left = Math.max(8, Math.min(left, window.innerWidth - menuRect.width - 8))
+    let top = rect.top - menuRect.height - 8
+    if (top < 8) top = rect.bottom + 8
+    menu.style.left = left + 'px'
+    menu.style.top = top + 'px'
+  }
+
+  $('#tl-steps').addEventListener('mouseover', (e) => {
+    const chip = e.target.closest('.step')
+    if (chip) { clearTimeout(hideTimer); showMenu(chip) }
+  })
+  $('#tl-steps').addEventListener('mouseout', (e) => {
+    if (!(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.step-menu'))) {
+      hideTimer = setTimeout(hideMenu, 260)
+    }
+  })
+  $('#menu').addEventListener('mouseenter', () => clearTimeout(hideTimer))
+  $('#menu').addEventListener('mouseleave', () => { hideTimer = setTimeout(hideMenu, 180) })
+
+  function currentStep() {
+    if (menuStep === null) return null
+    return compute().steps[menuStep]
+  }
+
+  function deleteStep(index) {
+    const step = steps[index]
+    if (!step) return
+    pushHistory()
+    steps[index] = { ...step, deleted: true }
+    hideMenu()
+    renderAll()
+    toast('已删除第 ' + (index + 1) + ' 步；后续步骤已重新演算')
+  }
+
+  function restoreStep(index) {
+    const step = steps[index]
+    if (!step) return
+    pushHistory()
+    steps[index] = { ...step, deleted: false }
+    hideMenu()
+    renderAll()
+    toast('已恢复第 ' + (index + 1) + ' 步；依赖它的步骤自动恢复有效')
+  }
+
+  function continueFrom(index) {
+    const computed = compute()
+    const step = computed.steps[index]
+    if (!step) return
+    if (step.status === 'deleted' || step.status === 'invalid') {
+      hideMenu()
+      toast('已删除或已失效的步骤不能「从这里继续」')
+      return
+    }
+    pushHistory()
+    const removed = steps.length - index - 1
+    steps = steps.slice(0, index + 1)
+    hideMenu()
+    renderAll()
+    toast(removed > 0 ? '已移除后面的 ' + removed + ' 步，可以撤销' : '已经是最后一步，没有可移除的步骤')
+  }
+
+  function startReplay(index) {
+    const computed = compute()
+    const step = computed.steps[index]
+    if (!step) return
+    if (step.status === 'deleted' || step.status === 'invalid') {
+      // 已删除/已失效的步骤允许回放查看，但只读、不能继续。
+      toast('回放已删除/已失效的步骤：只读查看')
+    }
+    replayIndex = index
+    hideMenu()
+    renderAll()
+  }
+
+  function exitReplay() {
+    replayIndex = null
+    renderAll()
+  }
+
+  $('#menu').addEventListener('click', (e) => {
+    const index = menuStep
+    if (index === null) return
+    if (e.target.closest('[data-del]')) deleteStep(index)
+    else if (e.target.closest('[data-restore]')) restoreStep(index)
+    else if (e.target.closest('[data-continue]')) continueFrom(index)
+    else if (e.target.closest('[data-replay]')) startReplay(index)
+  })
+
+  $('#tl-steps').addEventListener('click', (e) => {
+    if (replayIndex !== null) {
+      toast('回放中，先退出回放再操作')
+      return
+    }
+    const chip = e.target.closest('.step')
+    if (chip) showMenu(chip)
+  })
+
+  $('#btn-exit-replay').addEventListener('click', exitReplay)
+
+  $('#btn-undo').addEventListener('click', () => {
+    if (replayIndex !== null) { toast('回放中，先退出回放再操作'); return }
+    if (history.length === 0) { toast('没有可撤销的操作'); return }
+    steps = history.pop()
+    renderAll()
+    toast('已撤销上一步编辑')
+  })
+
+  $('#btn-reset').addEventListener('click', () => {
+    steps = clone(BASE_STEPS)
+    history = []
+    replayIndex = null
+    hideMenu()
+    renderAll()
+    toast('已重置为初始 6 步')
+  })
+
+  // 添加等待说明
+  function openWaitModal() {
+    if (replayIndex !== null) { toast('回放中，先退出回放再操作'); return }
+    $('#wait-modal').hidden = false
+    $('#wait-num').focus()
+  }
+  function closeWaitModal() { $('#wait-modal').hidden = true }
+  $('#btn-wait').addEventListener('click', openWaitModal)
+  $('#wait-cancel').addEventListener('click', closeWaitModal)
+  $('#wait-modal').addEventListener('click', (e) => { if (e.target === $('#wait-modal')) closeWaitModal() })
+  $('#wait-ok').addEventListener('click', () => {
+    const num = Number($('#wait-num').value)
+    const unit = $('#wait-unit').value
+    const text = $('#wait-text').value.trim() || '等待'
+    if (!num || num <= 0) { toast('时长必须大于 0'); return }
+    pushHistory()
+    steps.push({
+      id: 's' + Date.now(),
+      kind: '说明',
+      text: '等待说明「' + text + ' · ' + num + ' ' + unit + '」',
+      op: 'wait',
+    })
+    closeWaitModal()
+    renderAll()
+    toast('已添加等待说明步骤（只记录，不计算时间）')
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!$('#wait-modal').hidden) closeWaitModal()
+      else hideMenu()
+    }
+  })
+  window.addEventListener('resize', hideMenu)
+
+  renderAll()
+})()
+</script>
+</body>
+</html>
