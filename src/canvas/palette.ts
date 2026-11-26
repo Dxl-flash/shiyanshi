@@ -1,38 +1,25 @@
 import type { LabState, ItemInstance } from '../types'
 import { ITEM_MAP } from '../data/items'
+import { mixHexColors, shadeHex } from '../domain/color'
 
-function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '')
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ]
-}
-
-function rgbToHex(rgb: [number, number, number]): string {
-  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`
-}
+/** 绘制用的颜色与尺寸辅助；颜色混合已迁到领域层（OKLab）。 */
 
 export function liquidColor(instance: ItemInstance): string {
-  if (instance.contents.length === 0) return '#cfe6f2'
-  let r = 0; let g = 0; let b = 0; let total = 0
-  for (const part of instance.contents) {
-    const def = ITEM_MAP[part.reagentId]
-    if (!def) continue
-    const [cr, cg, cb] = hexToRgb(def.color)
-    const weight = Math.max(0.01, part.ml)
-    r += cr * weight; g += cg * weight; b += cb * weight
-    total += weight
-  }
-  if (total === 0) return '#cfe6f2'
-  return rgbToHex([r / total, g / total, b / total])
+  const entries = instance.contents
+    .map((part) => {
+      const def = ITEM_MAP[part.reagentId]
+      return def ? { color: def.color, weight: Math.max(0.01, part.volumeUl) } : null
+    })
+    .filter((entry): entry is { color: string; weight: number } => entry !== null)
+  if (entries.length === 0) return '#cfe6f2'
+  return mixHexColors(entries)
 }
 
 export function fillRatio(instance: ItemInstance): number {
   const def = ITEM_MAP[instance.itemId]
-  if (!def?.capacity) return 0
-  return Math.max(0, Math.min(1, instance.volume / def.capacity))
+  const capacityUl = def?.capacityUl
+  if (!capacityUl) return 0
+  return Math.max(0, Math.min(1, instance.volumeUl / capacityUl))
 }
 
 export interface DrawContext {
@@ -75,13 +62,12 @@ export function glassGradient(ctx: CanvasRenderingContext2D, x: number, w: numbe
 export function liquidGradient(ctx: CanvasRenderingContext2D, color: string, top: number, bottom: number) {
   const grad = ctx.createLinearGradient(0, top, 0, bottom)
   grad.addColorStop(0, color)
-  grad.addColorStop(1, shade(color, -26))
+  grad.addColorStop(1, shadeHex(color, -26))
   return grad
 }
 
 export function shade(hex: string, amount: number): string {
-  const [r, g, b] = hexToRgb(hex)
-  return rgbToHex([r + amount, g + amount, b + amount])
+  return shadeHex(hex, amount)
 }
 
 export function drawSelection(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, active: boolean) {

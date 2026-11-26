@@ -1,3 +1,12 @@
+import type { Action } from './domain/types'
+
+/**
+ * 界面视图类型。
+ *
+ * 领域层内部一律 μL；这里也统一用 volumeUl，展示时用 formatVolume。
+ * `ItemDef` 仍是 v0.1 的器材元数据，供旧界面绘制和器材库使用。
+ */
+
 export type ItemCategory = 'consumable' | 'equipment' | 'reagent'
 
 export type VisualKind =
@@ -15,6 +24,7 @@ export type VisualKind =
   | 'microscope'
   | 'bottle'
 
+/** 旧界面的按钮/操作枚举，不是领域动作类型。 */
 export type ActionType =
   | 'PLACE'
   | 'MOVE'
@@ -35,7 +45,10 @@ export interface ItemDef {
   category: ItemCategory
   visual: VisualKind
   color: string
+  /** 旧字段，单位见 unit；仅用于旧界面显示。 */
   capacity?: number
+  /** 新增：内部统一容量，单位 μL。 */
+  capacityUl?: number
   unit?: string
   defaultVolume?: number
   params?: { key: string; label: string; min: number; max: number; step: number; unit: string; default: number }[]
@@ -45,7 +58,7 @@ export interface ItemDef {
 
 export interface ContentPart {
   reagentId: string
-  ml: number
+  volumeUl: number
 }
 
 export interface ItemInstance {
@@ -53,26 +66,17 @@ export interface ItemInstance {
   itemId: string
   x: number
   y: number
-  volume: number
+  volumeUl: number
   contents: ContentPart[]
   capped: boolean
   params: Record<string, number>
   hostId: string | null
-}
-
-export interface LabAction {
-  id: string
-  type: ActionType
-  time: number
-  targetUid?: string
-  sourceItemId?: string
-  payload?: Record<string, number | string>
-  note?: string
+  running?: boolean
 }
 
 export interface LabState {
   instances: ItemInstance[]
-  actions: LabAction[]
+  actions: Action[]
   cursor: number
 }
 
@@ -80,7 +84,6 @@ export interface Snapshot {
   step: number
   time: number
   label: string
-  state: LabState
 }
 
 export interface Viewport {

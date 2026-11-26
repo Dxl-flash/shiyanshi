@@ -23,37 +23,37 @@ export const ACTION_LABELS: Record<ActionType, string> = {
 export const ITEMS: ItemDef[] = [
   {
     id: 'flask-250', name: '250 mL 三角摇瓶', shortName: '摇瓶', category: 'consumable',
-    visual: 'flask', color: '#b9d9e8', capacity: 250, unit: 'mL', defaultVolume: 0,
+    visual: 'flask', color: '#b9d9e8', capacity: 250, capacityUl: 250000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '带刻度三角培养瓶，适合悬浮培养与震荡培养',
   },
   {
     id: 'flask-500', name: '500 mL 三角摇瓶', shortName: '大摇瓶', category: 'consumable',
-    visual: 'flask', color: '#b9d9e8', capacity: 500, unit: 'mL', defaultVolume: 0,
+    visual: 'flask', color: '#b9d9e8', capacity: 500, capacityUl: 500000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '大容量三角培养瓶',
   },
   {
     id: 'tube-15', name: '15 mL 离心管', shortName: '离心管', category: 'consumable',
-    visual: 'tube', color: '#d6e6f0', capacity: 15, unit: 'mL', defaultVolume: 0,
+    visual: 'tube', color: '#d6e6f0', capacity: 15, capacityUl: 15000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'CAP', 'CENTRIFUGE', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '带螺旋盖锥形离心管',
   },
   {
     id: 'dish-90', name: '90 mm 培养皿', shortName: '培养皿', category: 'consumable',
-    visual: 'dish', color: '#cfe3ee', capacity: 25, unit: 'mL', defaultVolume: 0,
+    visual: 'dish', color: '#cfe3ee', capacity: 25, capacityUl: 25000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '无菌平皿，用于涂板与菌落培养',
   },
   {
     id: 'beaker-250', name: '250 mL 烧杯', shortName: '烧杯', category: 'consumable',
-    visual: 'beaker', color: '#c3d9e6', capacity: 250, unit: 'mL', defaultVolume: 0,
+    visual: 'beaker', color: '#c3d9e6', capacity: 250, capacityUl: 250000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '玻璃烧杯，带刻度',
   },
   {
     id: 'wellplate-96', name: '96 孔板', shortName: '96孔板', category: 'consumable',
-    visual: 'wellplate', color: '#dbe6f0', capacity: 200, unit: 'μL', defaultVolume: 0,
+    visual: 'wellplate', color: '#dbe6f0', capacity: 200, capacityUl: 200, unit: 'μL', defaultVolume: 0,
     actions: ['ADD', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '标准 96 孔培养板',
   },

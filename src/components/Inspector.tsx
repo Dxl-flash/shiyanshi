@@ -1,14 +1,57 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ActionType, ItemInstance, LabState } from '../types'
 import { ACTION_LABELS, ITEM_MAP } from '../data/items'
 import { liquidColor } from '../canvas/palette'
 import { labStore } from '../engine/store'
+import { formatVolume } from '../domain/units'
 
 interface Props {
   state: LabState
   selectedUid: string | null
   onObserve: (note: string) => void
   onWait: (seconds: number) => void
+}
+
+/**
+ * 参数滑块：拖动过程中只改本地预览，松手才提交一条 SET_PARAM（BR-06）。
+ */
+function ParamSlider(props: {
+  label: string
+  unit: string
+  min: number
+  max: number
+  step: number
+  value: number
+  onCommit: (value: number) => void
+}) {
+  const { label, unit, min, max, step, value, onCommit } = props
+  const [local, setLocal] = useState(value)
+
+  useEffect(() => { setLocal(value) }, [value])
+
+  const commit = () => {
+    if (local !== value) onCommit(local)
+  }
+
+  return (
+    <div className="param-row">
+      <div className="param-head">
+        <span>{label}</span>
+        <strong>{local} {unit}</strong>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={local}
+        onChange={(e) => setLocal(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+    </div>
+  )
 }
 
 export function Inspector({ state, selectedUid, onObserve, onWait }: Props) {
@@ -21,20 +64,23 @@ export function Inspector({ state, selectedUid, onObserve, onWait }: Props) {
   const def = instance ? ITEM_MAP[instance.itemId] : undefined
   const reagents = Object.values(ITEM_MAP).filter((i) => i.category === 'reagent')
 
+  const showFeedback = (result: { ok: boolean; message?: string }) => {
+    if (!result.ok) alert(result.message ?? '操作被拒绝')
+    else if (result.message) alert(result.message)
+  }
+
   const runAction = (type: ActionType) => {
     if (!instance || !def) return
     if (type === 'ADD') {
-      const ml = Number(addMl)
-      if (!ml || ml <= 0) return alert('请输入有效的加液体积')
-      const capacity = def.capacity ?? Number.POSITIVE_INFINITY
-      if (instance.volume + ml > capacity) return alert(`超过容量上限 ${capacity} ${def.unit ?? 'mL'}`)
-      labStore.add(instance.uid, reagentId, ml)
+      // 只把输入交给命令层；合法性和原因都由命令层统一给出（BR-11）。
+      showFeedback(labStore.add(instance.uid, reagentId, Number(addMl)))
       return
     }
-    if (type === 'CAP') { labStore.toggleCap(instance.uid); return }
+    if (type === 'CAP') { showFeedback(labStore.toggleCap(instance.uid)); return }
     if (type === 'PARAM') return
     if (type === 'OBSERVE') {
-      onObserve(note.trim() || `${def.shortName}：液面 ${instance.volume} ${def.unit ?? 'mL'}`)
+      const text = note.trim() || `${def.shortName}：液面 ${formatVolume(instance.volumeUl)}`
+      onObserve(text)
       setNote('')
       return
     }
@@ -43,13 +89,13 @@ export function Inspector({ state, selectedUid, onObserve, onWait }: Props) {
       if (sec > 0) onWait(sec)
       return
     }
-    if (type === 'REMOVE') { labStore.remove(instance.uid); return }
+    if (type === 'REMOVE') { showFeedback(labStore.remove(instance.uid)); return }
     if (type === 'SHAKE' || type === 'CENTRIFUGE' || type === 'INCUBATE') {
       const deviceType = type
       const container = state.instances.find(
         (i) => ITEM_MAP[i.itemId]?.category === 'consumable' && i.uid !== instance.uid,
       )
-      if (container) labStore.useDevice(deviceType, instance.uid, container.uid)
+      if (container) showFeedback(labStore.useDevice(deviceType, instance.uid, container.uid))
       else alert('实验台上还没有可放入的容器（如摇瓶或离心管）')
       return
     }
@@ -74,10 +120,10 @@ export function Inspector({ state, selectedUid, onObserve, onWait }: Props) {
           </div>
 
           <div className="prop-grid">
-            {def.capacity !== undefined && (
+            {def.capacityUl !== undefined && (
               <>
-                <div className="prop"><span>液面</span><strong>{instance.volume} {def.unit}</strong></div>
-                <div className="prop"><span>容量</span><strong>{def.capacity} {def.unit}</strong></div>
+                <div className="prop"><span>液面</span><strong>{formatVolume(instance.volumeUl)}</strong></div>
+                <div className="prop"><span>容量</span><strong>{formatVolume(def.capacityUl)}</strong></div>
                 <div className="prop span2">
                   <span>液体颜色</span>
                   <div className="color-chip" style={{ background: liquidColor(instance) }} />
@@ -94,27 +140,23 @@ export function Inspector({ state, selectedUid, onObserve, onWait }: Props) {
               {instance.contents.map((c) => (
                 <div key={c.reagentId} className="content-row">
                   <span>{ITEM_MAP[c.reagentId]?.shortName ?? c.reagentId}</span>
-                  <strong>{c.ml.toFixed(1)} mL</strong>
+                  <strong>{formatVolume(c.volumeUl)}</strong>
                 </div>
               ))}
             </div>
           )}
 
           {def.params?.map((p) => (
-            <div key={p.key} className="param-row">
-              <div className="param-head">
-                <span>{p.label}</span>
-                <strong>{instance.params[p.key] ?? p.default} {p.unit}</strong>
-              </div>
-              <input
-                type="range"
-                min={p.min}
-                max={p.max}
-                step={p.step}
-                value={instance.params[p.key] ?? p.default}
-                onChange={(e) => labStore.setParam(instance.uid, p.key, Number(e.target.value))}
-              />
-            </div>
+            <ParamSlider
+              key={p.key}
+              label={p.label}
+              unit={p.unit}
+              min={p.min}
+              max={p.max}
+              step={p.step}
+              value={instance.params[p.key] ?? p.default}
+              onCommit={(value) => showFeedback(labStore.setParam(instance.uid, p.key, value))}
+            />
           ))}
 
           <div className="sub-title">加液</div>

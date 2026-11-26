@@ -276,6 +276,8 @@
 
 第 2 步重构前，先修 spec 3.4 列出的 3 处缺陷，再写特征测试。Part C 的「安全网」用例必须以修正后的 v0.1 行为为准，重构前后都通过；「仅记录」用例只用于对照，允许在第 2、3 步被新设计替换。
 
+> 第 2 步执行结果见 `docs/test/reports/step-2.md`；主要期望值已落在 `tests/domain/part-c.test.ts`、`tests/domain/store.test.ts`、`tests/domain/archive.test.ts` 和 `tests/e2e/legacy-flow.spec.ts`。
+
 **3 处允许变化**：
 
 1. mL/μL 统一为 μL（G8、BR-03）。

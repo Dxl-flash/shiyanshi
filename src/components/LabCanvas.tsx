@@ -22,18 +22,28 @@ export function LabCanvas({
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hoverUid, setHoverUid] = useState<string | null>(null)
   const [dragPreview, setDragPreview] = useState<{ itemId: string; x: number; y: number } | null>(null)
-  const draggingRef = useRef<{ uid: string; dx: number; dy: number; moved: boolean } | null>(null)
+  const [movePreview, setMovePreview] = useState<{ uid: string; x: number; y: number } | null>(null)
+  const draggingRef = useRef<{
+    uid: string; dx: number; dy: number; startX: number; startY: number; moved: boolean
+  } | null>(null)
   const stateRef = useRef(state)
   const selectedRef = useRef(selectedUid)
   const hoverRef = useRef(hoverUid)
   const previewRef = useRef(dragPreview)
+  const movePreviewRef = useRef(movePreview)
   const timeRef = useRef(playheadTime)
 
   stateRef.current = state
   selectedRef.current = selectedUid
   hoverRef.current = hoverUid
   previewRef.current = dragPreview
+  movePreviewRef.current = movePreview
   timeRef.current = playheadTime
+
+  const updateMovePreview = (next: { uid: string; x: number; y: number } | null) => {
+    movePreviewRef.current = next
+    setMovePreview(next)
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -68,6 +78,7 @@ export function LabCanvas({
           width: rect.width,
           height: rect.height,
           dragPreview: previewRef.current ?? undefined,
+          movePreview: movePreviewRef.current ?? undefined,
         })
       }
       raf = requestAnimationFrame(loop)
@@ -91,7 +102,10 @@ export function LabCanvas({
     onSelect(uid)
     if (uid) {
       const item = stateRef.current.instances.find((i) => i.uid === uid)
-      if (item) draggingRef.current = { uid, dx: x - item.x, dy: y - item.y, moved: false }
+      if (item) {
+        draggingRef.current = { uid, dx: x - item.x, dy: y - item.y, startX: x, startY: y, moved: false }
+        updateMovePreview(null)
+      }
     }
   }
 
@@ -99,14 +113,31 @@ export function LabCanvas({
     const { x, y } = toLocal(e.clientX, e.clientY)
     const dragging = draggingRef.current
     if (dragging) {
-      dragging.moved = true
-      onMoveItem(dragging.uid, Math.max(8, x - dragging.dx), Math.max(8, y - dragging.dy))
+      if (Math.abs(x - dragging.startX) > 2 || Math.abs(y - dragging.startY) > 2) dragging.moved = true
+      updateMovePreview({
+        uid: dragging.uid,
+        x: Math.max(8, x - dragging.dx),
+        y: Math.max(8, y - dragging.dy),
+      })
       return
     }
     setHoverUid(hitTest(stateRef.current, x, y))
   }
 
-  const onMouseUp = () => { draggingRef.current = null }
+  const onMouseUp = () => {
+    const dragging = draggingRef.current
+    const preview = movePreviewRef.current
+    if (dragging?.moved && preview) {
+      onMoveItem(dragging.uid, preview.x, preview.y)
+    }
+    draggingRef.current = null
+    updateMovePreview(null)
+  }
+
+  const cancelDrag = () => {
+    draggingRef.current = null
+    updateMovePreview(null)
+  }
 
   const onDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
     if (!externalDragItem) return
@@ -134,7 +165,7 @@ export function LabCanvas({
         onMouseDown={onMouseDown}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
-        onMouseLeave={() => { onMouseUp(); setHoverUid(null) }}
+        onMouseLeave={() => { cancelDrag(); setHoverUid(null) }}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}

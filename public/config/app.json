@@ -1,0 +1,6 @@
+{
+  "formatVersion": 1,
+  "constraintMode": "block",
+  "overflowPolicy": "partial",
+  "recording": { "speed": 1, "holdSec": 2, "captions": true }
+}

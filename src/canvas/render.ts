@@ -29,32 +29,33 @@ function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillText('实验台面 · 拖入器材开始', 26, 36)
 }
 
-function isDeviceRunning(state: LabState, uid: string, time: number): boolean {
+function isDeviceRunning(state: LabState, uid: string, _time: number): boolean {
   const instance = state.instances.find((i) => i.uid === uid)
   if (!instance) return false
   const def = ITEM_MAP[instance.itemId]
   if (!def || def.category !== 'equipment') return false
+
+  // 新命令的 START_DEVICE / STOP_DEVICE 已经把运行状态写进领域层，
+  // 视图实例上直接带 running；旧设备按钮（第 2 步兼容动作）仍按动作回看。
+  if (instance.running) return true
+
   const lastRelevant = [...state.actions.slice(0, state.cursor)].reverse().find(
-    (a) => a.targetUid === uid || a.payload?.containerUid === uid,
+    (a) => ('targetUid' in a && a.targetUid === uid)
+      || ('payload' in a && typeof a.payload === 'object' && a.payload !== null && 'containerUid' in a.payload && a.payload.containerUid === uid),
   )
-  if (!lastRelevant) return false
-  if (lastRelevant.type === 'WAIT') {
-    const start = lastRelevant.time
-    const duration = Number(lastRelevant.payload?.ms ?? 0)
-    return time >= start && time <= start + duration
-  }
-  if (lastRelevant.type === 'PARAM') {
-    const key = String(lastRelevant.payload?.key ?? '')
-    return Number(lastRelevant.payload?.value ?? 0) > 0 && (key === 'rpm' || key === 'rcf' || key === 'temp')
-  }
-  if (lastRelevant.type === 'SHAKE' || lastRelevant.type === 'CENTRIFUGE' || lastRelevant.type === 'INCUBATE') {
-    return true
-  }
-  return false
+  return Boolean(
+    lastRelevant
+      && (lastRelevant.type === 'SHAKE' || lastRelevant.type === 'CENTRIFUGE' || lastRelevant.type === 'INCUBATE'),
+  )
 }
 
-export function renderLab(args: DrawContext & { dragPreview?: { itemId: string; x: number; y: number } }) {
-  const { ctx, state, width, height, time, selectedUid, hoverUid, dragPreview } = args
+export function renderLab(
+  args: DrawContext & {
+    dragPreview?: { itemId: string; x: number; y: number }
+    movePreview?: { uid: string; x: number; y: number }
+  },
+) {
+  const { ctx, state, width, height, time, selectedUid, hoverUid, dragPreview, movePreview } = args
   ctx.clearRect(0, 0, width, height)
   drawBackground(ctx, width, height)
 
@@ -64,16 +65,26 @@ export function renderLab(args: DrawContext & { dragPreview?: { itemId: string; 
     return da - db
   })
 
-  for (const instance of sorted) {
+  const drawOne = (instance: typeof sorted[number], x: number, y: number) => {
     const def = ITEM_MAP[instance.itemId]
-    if (!def) continue
+    if (!def) return
     drawItem({
-      ctx, instance, x: instance.x, y: instance.y,
+      ctx, instance, x, y,
       selected: selectedUid === instance.uid,
       hovered: hoverUid === instance.uid,
       time,
       runningDevice: isDeviceRunning(state, instance.uid, time),
     })
+  }
+
+  for (const instance of sorted) {
+    if (movePreview?.uid === instance.uid) continue
+    drawOne(instance, instance.x, instance.y)
+  }
+
+  if (movePreview) {
+    const moved = sorted.find((instance) => instance.uid === movePreview.uid)
+    if (moved) drawOne(moved, movePreview.x, movePreview.y)
   }
 
   if (dragPreview) {
@@ -85,7 +96,7 @@ export function renderLab(args: DrawContext & { dragPreview?: { itemId: string; 
         ctx,
         instance: {
           uid: 'preview', itemId: dragPreview.itemId, x: dragPreview.x, y: dragPreview.y,
-          volume: 0, contents: [], capped: false, params: {}, hostId: null,
+          volumeUl: 0, contents: [], capped: false, params: {}, hostId: null,
         },
         x: dragPreview.x, y: dragPreview.y,
         selected: false, hovered: false, time, runningDevice: false,

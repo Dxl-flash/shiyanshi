@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { labStore, useLabState } from '../engine/store'
 import { canRecord, downloadBlob, recordSession } from '../recorder/recorder'
 
@@ -16,9 +16,17 @@ export function Toolbar({ canvasRef }: Props) {
   const [progress, setProgress] = useState(0)
   const [message, setMessage] = useState('')
 
+  useEffect(() => {
+    const notice = labStore.consumeNotice()
+    if (notice) {
+      setMessage(notice)
+      setTimeout(() => setMessage(''), 3000)
+    }
+  }, [])
+
   const exportProject = () => {
     const blob = new Blob([labStore.exportData()], { type: 'application/json' })
-    downloadBlob(blob, `实验方案-${new Date().toISOString().slice(0, 10)}.json`)
+    downloadBlob(blob, `实验方案-${new Date().toISOString().slice(0, 10)}.lab.json`)
   }
 
   const importProject = (file: File) => {
@@ -26,9 +34,13 @@ export function Toolbar({ canvasRef }: Props) {
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result))
-        labStore.importActions(data.actions ?? [])
-        setMessage('导入成功')
-        setTimeout(() => setMessage(''), 2000)
+        const result = labStore.importArchive(data)
+        if (!result.ok) {
+          alert(result.message ?? '文件格式不正确')
+          return
+        }
+        setMessage(result.message ?? '导入成功')
+        setTimeout(() => setMessage(''), 3000)
       } catch {
         alert('文件格式不正确')
       }
@@ -45,6 +57,7 @@ export function Toolbar({ canvasRef }: Props) {
     try {
       const result = await recordSession({
         actions: labStore.getAllActions(),
+        getStateAt: (step) => labStore.stateAt(step),
         canvas,
         speed,
         captions,

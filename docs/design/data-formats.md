@@ -1,6 +1,6 @@
 # 数据格式规范
 
-> 依据：spec v1.5 第 6.1、6.6、7.1、7.3、7.5、7.6 节。
+> 依据：spec v1.6 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节。
 >
 > 性质：**下位规范**。只定义字段名、类型、单位、文件位置、版本和加载失败行为；业务规则、用户故事、验收标准以 spec 为准。与 spec 冲突时以 spec 为准。
 
@@ -383,7 +383,7 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | `MOVE` | 被移动实例 | `x`, `y` | 一次拖动一条（BR-06） |
 | `OPEN` | 容器 | `sealId`（可选，记录被揭开的封口） | 一次性封口在此作废 |
 | `CLOSE` | 容器 | `sealId` | 沿用上次类型；默认 `screw-cap` |
-| `ADD_LIQUID` | 目标容器；排入弃去区时省略 | `sourceUid`, `sourceKind`, `volumeUl`, `toolId`, `freshTool`；可选 `reagentId`, `filterId`, `freshFilter`, `toWaste` | `sourceKind` 为 `stock`/`container`；`toWaste: true` 表示排入弃去区 |
+| `ADD_LIQUID` | 目标容器；排入弃去区时省略 | `sourceKind`, `volumeUl`, `toolId`, `freshTool`；`sourceUid` 与 `reagentId` 按来源填写；可选 `filterId`, `freshFilter`, `toWaste` | `sourceKind=stock` 时 `reagentId` 必填、`sourceUid` 可省略（省略表示虚拟库存，不要求台面有瓶）；`sourceKind=container` 时 `sourceUid` 必填。`toWaste: true` 表示排入弃去区。`toolId="legacy-panel"` 是第 2 步旧面板的兼容标识，不是内容包工具，不参与一次性状态（D-65） |
 | `POUR` | 目标容器 | `sourceUid`, `volumeUl` | 松开时提交实际体积 |
 | `LOAD_DEVICE` | 设备 | `containerUid`, `slotId` | 装入槽位 |
 | `UNLOAD_DEVICE` | 设备 | `containerUid`, `slotId` | 取出 |
@@ -398,12 +398,24 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 补充约定：
 
 - `ADD_LIQUID.volumeUl` 必须 > 0；0 或负数直接拒绝。
-- `sourceKind=stock` 时 `reagentId` 必须填；`sourceKind=container` 时可省，混合液由源容器的内容物按比例决定。
-- `freshTool` 记录「本次吸液用的是全新工具」；一次性用品的全新/已使用由它推导（D-53）。
-- `toolId` 对移液枪、移液管、注射器必填；面板路径也必须指定一支工具，不能凭空转移。
+- `sourceKind=stock` 时 `reagentId` 必须填；`sourceUid` 可省略，省略表示虚拟库存（第 2 步旧面板兼容路径，D-65）。`sourceKind=container` 时 `sourceUid` 必填，混合液由源容器的内容物按比例决定。
+- `freshTool` 记录「本次吸液用的是全新工具」；一次性用品的全新/已使用由它推导（D-53）。`toolId="legacy-panel"` 时忽略该字段，不产生一次性状态。
+- `toolId` 对移液枪、移液管、注射器必填；面板路径也必须指定一支工具，不能凭空转移。唯一例外是第 2 步旧面板兼容路径的 `legacy-panel`。
 - `filterId`/`freshFilter` 只在注射器过滤时出现。
 - 动作数组的顺序就是步骤顺序；删除/恢复不改顺序，只改 `deleted`。
 - 旧动作 `time` 字段不再使用；录制节奏由固定停留时间和动画时长决定（D-09、D-39）。
+
+**第 2 步兼容动作（v1.6，临时）**
+
+旧界面的「震荡 / 离心 / 孵育」按钮在第 2 步继续产生 v0.1 的旧类型动作，直到第 3 步换成 `LOAD_DEVICE` / `START_DEVICE` / `STOP_DEVICE`。这些动作只由第 2 步旧界面产生；第 3 步之后不再新增，但存档里出现时仍按 v0.1 语义重放（D-66）。
+
+| `type` | `targetUid` | `payload` 必填 | 说明 |
+|---|---|---|---|
+| `SHAKE` | 设备 | `containerUid`, `dx`, `dy` | 一次点击一条记录；把容器 `hostId` 设为设备并移动位置 |
+| `CENTRIFUGE` | 设备 | `containerUid`, `dx`, `dy` | 同上 |
+| `INCUBATE` | 设备 | `containerUid`, `dx`, `dy` | 同上 |
+
+规则引擎不把这三种兼容动作当作 6.6 的 7 种可触发操作。
 
 ### 2.4 自定义试剂与字幕
 
@@ -422,13 +434,13 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | 动作 `time` | 丢弃（不计算实验时间） |
 | 动作 `PLACE` / `MOVE` | 不变；`PLACE` 补 `sealState`（按 D-49） |
 | 动作 `REMOVE` | `DISCARD` |
-| 动作 `ADD`（来源是试剂定义） | `ADD_LIQUID`，`sourceKind: "stock"`；台面没有对应库存瓶时自动补建一个（D-48） |
+| 动作 `ADD`（来源是试剂定义） | `ADD_LIQUID`，`sourceKind: "stock"`、`toolId: "legacy-panel"`、`freshTool: false`；台面没有对应库存瓶时插入一条 `PLACE`（开口、确定性空位）补建，后续动作共享它（D-48、D-67） |
 | 动作 `PARAM` | `SET_PARAM`；值保留 |
 | 动作 `CAP` | 按迁移时的前序状态判断：原来开口 → `CLOSE`，原来已盖 → `OPEN`；封口类型默认 `screw-cap` |
 | 动作 `SHAKE` / `CENTRIFUGE` | 生成 `LOAD_DEVICE`；在该容器最后一次此类动作处生成 `START_DEVICE`，并在该容器下一次被操作前补 `STOP_DEVICE`（D-48） |
 | 动作 `INCUBATE` | `WAIT_NOTE`，文本「孵育」，时长沿用原值（首版没有培养箱） |
 | 动作 `WAIT` | `WAIT_NOTE`，`durationSec = ms / 1000` |
-| 动作 `OBSERVE` | 不变 |
+| 动作 `OBSERVE` | 不变；旧 `note` 文本写入 `payload.text` |
 | 体积 `ml` / `contents[].ml` | `volumeUl` / `contents[].volumeUl`，×1000 |
 | `capped: boolean` | 封口状态；`true` 对应 `closed` + 默认封口 |
 | `hostId` | 设备槽位；旧存档没有槽位信息，迁移时分配第一个空槽 |
@@ -437,6 +449,8 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | 无内容包/规则版本 | `contentPack` 填当前默认包；`ruleSetVersion: "none"` |
 | 无配置 | 用全局配置默认值 |
 | 无法转换的步骤 | 生成 `UNSUPPORTED`，保留原始类型和载荷；重放时标为失效，不丢数据 |
+
+> 旧存档迁移会把 `SHAKE` / `CENTRIFUGE` / `INCUBATE` 转成 `LOAD_DEVICE` / `START_DEVICE` / `STOP_DEVICE`；第 2 步旧界面新产生的同一批按钮操作则以兼容动作（2.3 的「第 2 步兼容动作」）保存，两者不冲突。第 3 步替换按钮时再迁移兼容动作。
 
 迁移测试使用固定夹具：`tests/fixtures/archive-v1-*.json` 和 `tests/fixtures/localstorage-v1.json`。每个夹具都要有「迁移前后状态对比」的快照。
 

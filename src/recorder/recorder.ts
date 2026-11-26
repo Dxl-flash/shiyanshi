@@ -1,11 +1,18 @@
-import type { LabAction } from '../types'
-import { replay } from '../engine/actions'
+import type { LabState } from '../types'
+import type { Action } from '../domain/types'
 import { renderLab } from '../canvas/render'
-import { ACTION_LABELS } from '../data/items'
 import { recordingFlag } from './recordingFlag'
 
+/**
+ * 视频录制（spec 7.1）。
+ *
+ * 第 2 步先保持 v0.1 的录制能力：按固定节奏回放动作并录画布。
+ * 字幕编辑、停留时间配置在收尾阶段完善。
+ */
+
 export interface RecordOptions {
-  actions: LabAction[]
+  actions: Action[]
+  getStateAt: (step: number) => LabState
   canvas: HTMLCanvasElement
   speed: number
   captions: boolean
@@ -19,16 +26,68 @@ export interface RecordResult {
 
 interface TimelineEvent {
   at: number
-  action: LabAction
+  action: Action
   step: number
+  label: string
 }
 
-function buildTimeline(actions: LabAction[]): { events: TimelineEvent[]; duration: number } {
+const STEP_MS = 2000
+
+function summarize(action: Action): string {
+  switch (action.type) {
+    case 'PLACE':
+      return '放置器材'
+    case 'MOVE':
+      return '移动器材'
+    case 'OPEN':
+      return '开盖'
+    case 'CLOSE':
+      return '盖盖'
+    case 'ADD_LIQUID':
+      return action.payload.toWaste ? '排液到弃去区' : '加入液体'
+    case 'POUR':
+      return '倾倒'
+    case 'SET_PARAM':
+      return `设为 ${action.payload.value}`
+    case 'WAIT_NOTE':
+      return `等待 ${action.payload.durationSec} 秒`
+    case 'OBSERVE':
+      return action.payload.text ? `观察：${action.payload.text}` : '观察'
+    case 'DISCARD':
+      return '丢弃'
+    case 'LOAD_DEVICE':
+      return '装入设备'
+    case 'UNLOAD_DEVICE':
+      return '取出设备'
+    case 'START_DEVICE':
+      return '启动设备'
+    case 'STOP_DEVICE':
+      return '停止设备'
+    case 'SHAKE':
+      return '震荡'
+    case 'CENTRIFUGE':
+      return '离心'
+    case 'INCUBATE':
+      return '孵育'
+    case 'UNSUPPORTED':
+      return '无法转换的步骤'
+    default:
+      return '操作'
+  }
+}
+
+function buildTimeline(actions: Action[]): { events: TimelineEvent[]; duration: number } {
   const events: TimelineEvent[] = []
   let at = 0
   actions.forEach((action, index) => {
-    at += action.time
-    events.push({ at, action, step: index + 1 })
+    if (action.deleted) return
+    at += STEP_MS
+    events.push({
+      at,
+      action,
+      step: index + 1,
+      label: action.note?.trim() || summarize(action),
+    })
   })
   return { events, duration: at + 1800 }
 }
@@ -50,7 +109,7 @@ export function canRecord(): boolean {
 export async function recordSession(options: RecordOptions): Promise<RecordResult> {
   if (!canRecord()) throw new Error('当前浏览器不支持视频录制，请使用 Chrome 或 Edge')
 
-  const { actions, canvas, speed, captions, onProgress } = options
+  const { actions, getStateAt, canvas, speed, captions, onProgress } = options
   if (actions.length === 0) throw new Error('还没有可录制的操作，请先做几步实验')
   const rect = canvas.getBoundingClientRect()
   const width = rect.width
@@ -78,21 +137,19 @@ export async function recordSession(options: RecordOptions): Promise<RecordResul
     recorder.start(100)
     const startedAt = performance.now()
     let lastEventIndex = 0
+    let currentStep = 0
 
     await new Promise<void>((resolve) => {
       const frame = () => {
         const elapsed = (performance.now() - startedAt) * speed
-        let step = 0
         while (lastEventIndex < events.length && events[lastEventIndex].at <= elapsed) {
-          step = events[lastEventIndex].step
+          currentStep = events[lastEventIndex].step
           lastEventIndex += 1
         }
-        if (step === 0 && lastEventIndex > 0) step = events[events.length - 1].step
 
-        const state = replay(actions, step)
         renderLab({
           ctx,
-          state,
+          state: getStateAt(currentStep),
           selectedUid: null,
           hoverUid: null,
           time: elapsed,
@@ -129,7 +186,7 @@ function drawCaption(
 ) {
   const current = [...events].reverse().find((e) => e.at <= elapsed)
   if (!current) return
-  const text = `${ACTION_LABELS[current.action.type]} · ${current.action.note ?? '按步骤完成操作'}`
+  const text = current.label
   ctx.save()
   ctx.font = '15px system-ui, sans-serif'
   const tw = ctx.measureText(text).width
