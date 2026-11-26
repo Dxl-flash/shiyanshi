@@ -1,6 +1,6 @@
 # 数据格式规范
 
-> 依据：spec v1.6 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节。
+> 依据：spec v1.7 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节。
 >
 > 性质：**下位规范**。只定义字段名、类型、单位、文件位置、版本和加载失败行为；业务规则、用户故事、验收标准以 spec 为准。与 spec 冲突时以 spec 为准。
 
@@ -259,22 +259,18 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 ```json
 {
   "tools": [
-    { "id": "pipette-p20", "name": "2–20 μL 移液枪", "kind": "pipette", "rangeUl": [2, 20], "requiresTipId": "tip-20", "bodySingleUse": false },
-    { "id": "pipette-p200", "name": "20–200 μL 移液枪", "kind": "pipette", "rangeUl": [20, 200], "requiresTipId": "tip-200", "bodySingleUse": false },
-    { "id": "pipette-p1000", "name": "100–1000 μL 移液枪", "kind": "pipette", "rangeUl": [100, 1000], "requiresTipId": "tip-1000", "bodySingleUse": false },
+    { "id": "pipette-p20", "name": "2–20 μL 移液枪", "kind": "pipette", "rangeUl": [2, 20], "requiresTipId": "tip-universal", "bodySingleUse": false },
+    { "id": "pipette-p200", "name": "20–200 μL 移液枪", "kind": "pipette", "rangeUl": [20, 200], "requiresTipId": "tip-universal", "bodySingleUse": false },
+    { "id": "pipette-p1000", "name": "100–1000 μL 移液枪", "kind": "pipette", "rangeUl": [100, 1000], "requiresTipId": "tip-universal", "bodySingleUse": false },
     { "id": "serological-pipette", "name": "一次性移液管", "kind": "serologicalPipette", "rangeUl": [100, 10000], "defaultUl": 1000, "bodySingleUse": true },
     { "id": "syringe", "name": "一次性注射器", "kind": "syringe", "rangeUl": [1000, 10000], "defaultUl": 1000, "bodySingleUse": true }
   ],
   "consumables": [
-    { "id": "tip-20", "name": "20 μL 枪头", "kind": "pipetteTip", "singleUse": "tool" },
-    { "id": "tip-200", "name": "200 μL 枪头", "kind": "pipetteTip", "singleUse": "tool" },
-    { "id": "tip-1000", "name": "1000 μL 枪头", "kind": "pipetteTip", "singleUse": "tool" },
+    { "id": "tip-universal", "name": "通用枪头", "kind": "pipetteTip", "singleUse": "tool" },
     { "id": "filter-025", "name": "针头式滤器", "kind": "filter", "singleUse": "tool" }
   ],
   "consumableBoxes": [
-    { "id": "tip-box-20", "name": "20 μL 枪头盒", "providesId": "tip-20", "providesKind": "consumable", "visual": "tipbox" },
-    { "id": "tip-box-200", "name": "200 μL 枪头盒", "providesId": "tip-200", "providesKind": "consumable", "visual": "tipbox" },
-    { "id": "tip-box-1000", "name": "1000 μL 枪头盒", "providesId": "tip-1000", "providesKind": "consumable", "visual": "tipbox" },
+    { "id": "tip-box", "name": "枪头盒", "providesId": "tip-universal", "providesKind": "consumable", "visual": "tipbox" },
     { "id": "pipette-box", "name": "移液管盒", "providesId": "serological-pipette", "providesKind": "tool", "visual": "pipetteBox" },
     { "id": "filter-box", "name": "滤器盒", "providesId": "filter-025", "providesKind": "consumable", "visual": "filterBox" }
   ]
@@ -284,6 +280,7 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 - 取用点只出现在器材库，不占台面、不能装液体、不能被弃去（spec 6.1）。
 - 点一次取一支全新的；耗材不计数（BR-14）。
 - 移液枪本体可重复使用；枪头一次性。移液管和注射器整支一次性（`bodySingleUse: true`）。
+- **枪头只有一种通用规格**：不区分量程、不标大小，3 支移液枪共用 `tip-universal`；器材库只有一个枪头盒，场景中只展示一种枪头外观（D-70）。
 
 ### 1.8 内容包校验规则
 
