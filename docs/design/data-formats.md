@@ -118,9 +118,9 @@
   "shortName": "250 mL 摇瓶",
   "kind": "flask",
   "visual": "flask",
-  "material": "glass",
+  "material": "plastic",
   "capacityUl": 250000,
-  "recommendedFillRatio": [0.1, 0.2],
+  "recommendedFillRatio": [0.2, 0.24],
   "defaultSealId": "screw-cap",
   "initialSealState": "open",
   "singleUse": "none",
@@ -128,13 +128,14 @@
   "geometry": {
     "unit": "mm",
     "segments": [
-      { "heightMm": 0, "innerDiameterMm": 66.3 },
-      { "heightMm": 110.0, "innerDiameterMm": 34.0 },
-      { "heightMm": 141.0, "innerDiameterMm": 30.0 }
+      { "heightMm": 0, "innerDiameterMm": 80.0 },
+      { "heightMm": 106.6, "innerDiameterMm": 37.1 },
+      { "heightMm": 136.7, "innerDiameterMm": 31.0 }
     ],
-    "mouth": { "heightMm": 141.0, "outerDiameterMm": 34.0 },
-    "wallThicknessMm": 2.0,
-    "graduationsMl": [50, 100, 150, 200, 250]
+    "mouth": { "heightMm": 136.7, "outerDiameterMm": 34.0 },
+    "wallThicknessMm": 1.5,
+    "graduationsMl": [50, 100, 150, 200, 250],
+    "outer": { "heightMm": 138.2, "baseDiameterMm": 83, "neckDiameterMm": 34 }
   }
 }
 ```
@@ -196,10 +197,10 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 ```
 
 - 单位是 mm，体积结果是 mm³；1 mL = 1000 mm³。
-- 控制点直径是**内径**，不是外径。外径只用于绘制比例，见 `docs/design/equipment-dimensions.md`。
+- 控制点直径是**内径**，不是外径。**视觉内壁 = 外径 − 2×壁厚**；外径只用于绘制比例，见 `docs/design/equipment-dimensions.md`。
 - 首版三角摇瓶用三个控制点近似：底部圆台段 + 瓶颈圆柱段。增加控制点可以更精确，不改变格式。
-- 加载时对几何做一次数值积分，生成「高度 → 累计体积」查表；求逆用二分。积分结果与 `capacityUl` 的误差必须小于 1%。
-- 初始控制点来自外部尺寸的近似；**第 1 步技术验证时按容量校准**：固定高度和瓶口，缩放底部与肩部直径，使积分容量等于标称容量。校准后的数值写回内容包。
+- 加载时对几何做一次数值积分，生成「高度 → 累计体积」查表；求逆用二分。**体积表**（校准后）与 `capacityUl` 的误差必须小于 1%。
+- 初始控制点 = 外径 − 2×壁厚；**第 1 步技术验证时按容量校准**：固定高度和瓶口，缩放底部与肩部直径，使**体积表**的积分容量等于标称容量。校准只改体积表，不回写视觉壁厚；渲染层始终用真实内壁（外径 − 2×壁厚）。
 - `mouth` 只描述瓶口；`outerDiameterMm` 用于绘制，不参与体积。
 - `graduationsMl` 是刻度显示点，不影响体积。
 

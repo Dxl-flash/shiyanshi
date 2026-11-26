@@ -54,7 +54,7 @@
       "visual": "flask",
       "material": "glass",
       "capacityUl": 125000,
-      "recommendedFillRatio": [0.1, 0.2],
+      "recommendedFillRatio": [0.2, 0.24],
       "defaultSealId": "screw-cap",
       "initialSealState": "open",
       "singleUse": "none",
@@ -62,14 +62,14 @@
       "geometry": {
         "unit": "mm",
         "segments": [
-          { "heightMm": 0, "innerDiameterMm": 52.2 },
-          { "heightMm": 87.4, "innerDiameterMm": 28 },
-          { "heightMm": 112, "innerDiameterMm": 24 }
+          { "heightMm": 0, "innerDiameterMm": 63 },
+          { "heightMm": 87.4, "innerDiameterMm": 37.1 },
+          { "heightMm": 112, "innerDiameterMm": 31 }
         ],
-        "mouth": { "heightMm": 112, "outerDiameterMm": 28 },
+        "mouth": { "heightMm": 112, "outerDiameterMm": 34 },
         "wallThicknessMm": 1.5,
         "graduationsMl": [25, 50, 75, 100, 125],
-        "outer": { "heightMm": 112, "baseDiameterMm": 67, "neckDiameterMm": 28 }
+        "outer": { "heightMm": 113.5, "baseDiameterMm": 66, "neckDiameterMm": 34 }
       }
     },
     {
@@ -80,7 +80,7 @@
       "visual": "flask",
       "material": "glass",
       "capacityUl": 250000,
-      "recommendedFillRatio": [0.1, 0.2],
+      "recommendedFillRatio": [0.2, 0.24],
       "defaultSealId": "screw-cap",
       "initialSealState": "open",
       "singleUse": "none",
@@ -88,14 +88,14 @@
       "geometry": {
         "unit": "mm",
         "segments": [
-          { "heightMm": 0, "innerDiameterMm": 66.3 },
-          { "heightMm": 110, "innerDiameterMm": 34 },
-          { "heightMm": 141, "innerDiameterMm": 30 }
+          { "heightMm": 0, "innerDiameterMm": 80 },
+          { "heightMm": 106.6, "innerDiameterMm": 37.1 },
+          { "heightMm": 136.7, "innerDiameterMm": 31 }
         ],
-        "mouth": { "heightMm": 141, "outerDiameterMm": 34 },
-        "wallThicknessMm": 2,
+        "mouth": { "heightMm": 136.7, "outerDiameterMm": 34 },
+        "wallThicknessMm": 1.5,
         "graduationsMl": [50, 100, 150, 200, 250],
-        "outer": { "heightMm": 145, "baseDiameterMm": 85, "neckDiameterMm": 34 }
+        "outer": { "heightMm": 138.2, "baseDiameterMm": 83, "neckDiameterMm": 34 }
       }
     },
     {
@@ -106,7 +106,7 @@
       "visual": "flask",
       "material": "glass",
       "capacityUl": 500000,
-      "recommendedFillRatio": [0.1, 0.2],
+      "recommendedFillRatio": [0.2, 0.3],
       "defaultSealId": "screw-cap",
       "initialSealState": "open",
       "singleUse": "none",
@@ -114,14 +114,14 @@
       "geometry": {
         "unit": "mm",
         "segments": [
-          { "heightMm": 0, "innerDiameterMm": 81.9 },
-          { "heightMm": 140.4, "innerDiameterMm": 34 },
-          { "heightMm": 180, "innerDiameterMm": 30 }
+          { "heightMm": 0, "innerDiameterMm": 98 },
+          { "heightMm": 137.3, "innerDiameterMm": 43 },
+          { "heightMm": 176, "innerDiameterMm": 36 }
         ],
-        "mouth": { "heightMm": 180, "outerDiameterMm": 34 },
-        "wallThicknessMm": 2,
+        "mouth": { "heightMm": 176, "outerDiameterMm": 39 },
+        "wallThicknessMm": 1.5,
         "graduationsMl": [100, 200, 300, 400, 500],
-        "outer": { "heightMm": 180, "baseDiameterMm": 105, "neckDiameterMm": 34 }
+        "outer": { "heightMm": 177.5, "baseDiameterMm": 101, "neckDiameterMm": 39 }
       }
     },
     {
@@ -132,7 +132,7 @@
       "visual": "flask",
       "material": "glass",
       "capacityUl": 1000000,
-      "recommendedFillRatio": [0.1, 0.2],
+      "recommendedFillRatio": [0.2, 0.35],
       "defaultSealId": "screw-cap",
       "initialSealState": "open",
       "singleUse": "none",
@@ -140,14 +140,14 @@
       "geometry": {
         "unit": "mm",
         "segments": [
-          { "heightMm": 0, "innerDiameterMm": 102.2 },
-          { "heightMm": 171.6, "innerDiameterMm": 42 },
-          { "heightMm": 220, "innerDiameterMm": 38 }
+          { "heightMm": 0, "innerDiameterMm": 124 },
+          { "heightMm": 163.8, "innerDiameterMm": 43 },
+          { "heightMm": 210, "innerDiameterMm": 36 }
         ],
-        "mouth": { "heightMm": 220, "outerDiameterMm": 42 },
-        "wallThicknessMm": 2,
+        "mouth": { "heightMm": 210, "outerDiameterMm": 39 },
+        "wallThicknessMm": 1.5,
         "graduationsMl": [200, 400, 600, 800, 1000],
-        "outer": { "heightMm": 220, "baseDiameterMm": 131, "neckDiameterMm": 42 }
+        "outer": { "heightMm": 211.5, "baseDiameterMm": 127, "neckDiameterMm": 39 }
       }
     },
     {
@@ -158,7 +158,7 @@
       "visual": "flask",
       "material": "glass",
       "capacityUl": 3000000,
-      "recommendedFillRatio": [0.1, 0.2],
+      "recommendedFillRatio": [0.27, 0.33],
       "defaultSealId": "screw-cap",
       "initialSealState": "open",
       "singleUse": "none",
@@ -166,14 +166,14 @@
       "geometry": {
         "unit": "mm",
         "segments": [
-          { "heightMm": 0, "innerDiameterMm": 145.9 },
-          { "heightMm": 241.8, "innerDiameterMm": 52 },
-          { "heightMm": 310, "innerDiameterMm": 48 }
+          { "heightMm": 0, "innerDiameterMm": 186.4 },
+          { "heightMm": 195, "innerDiameterMm": 79 },
+          { "heightMm": 248.2, "innerDiameterMm": 66.4 }
         ],
-        "mouth": { "heightMm": 310, "outerDiameterMm": 52 },
-        "wallThicknessMm": 2,
+        "mouth": { "heightMm": 248.2, "outerDiameterMm": 70 },
+        "wallThicknessMm": 1.8,
         "graduationsMl": [500, 1000, 1500, 2000, 2500, 3000],
-        "outer": { "heightMm": 310, "baseDiameterMm": 187, "neckDiameterMm": 52 }
+        "outer": { "heightMm": 250, "baseDiameterMm": 190, "neckDiameterMm": 70 }
       }
     },
     {
@@ -184,7 +184,7 @@
       "visual": "flask",
       "material": "glass",
       "capacityUl": 5000000,
-      "recommendedFillRatio": [0.1, 0.2],
+      "recommendedFillRatio": [0.4, 0.5],
       "defaultSealId": "screw-cap",
       "initialSealState": "open",
       "singleUse": "none",
@@ -192,14 +192,14 @@
       "geometry": {
         "unit": "mm",
         "segments": [
-          { "heightMm": 0, "innerDiameterMm": 171.6 },
-          { "heightMm": 284.7, "innerDiameterMm": 52 },
-          { "heightMm": 365, "innerDiameterMm": 48 }
+          { "heightMm": 0, "innerDiameterMm": 225 },
+          { "heightMm": 197.5, "innerDiameterMm": 110.5 },
+          { "heightMm": 251.7, "innerDiameterMm": 93.2 }
         ],
-        "mouth": { "heightMm": 365, "outerDiameterMm": 52 },
-        "wallThicknessMm": 2,
+        "mouth": { "heightMm": 251.7, "outerDiameterMm": 96.2 },
+        "wallThicknessMm": 1.5,
         "graduationsMl": [1000, 2000, 3000, 4000, 5000],
-        "outer": { "heightMm": 365, "baseDiameterMm": 220, "neckDiameterMm": 52 }
+        "outer": { "heightMm": 253.2, "baseDiameterMm": 228, "neckDiameterMm": 96.2 }
       }
     },
     {
@@ -320,13 +320,13 @@
       "name": "恒温摇床",
       "shortName": "摇床",
       "visual": "shaker",
-      "footprintMm": { "width": 510, "depth": 705 },
+      "footprintMm": { "width": 540, "depth": 720 },
       "heightMm": 525,
       "slots": [
-        { "id": "1", "xMm": 0, "yMm": 0, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] },
-        { "id": "2", "xMm": 225, "yMm": 0, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] },
-        { "id": "3", "xMm": 0, "yMm": 225, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] },
-        { "id": "4", "xMm": 225, "yMm": 225, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] }
+        { "id": "1", "xMm": 0, "yMm": 0, "widthMm": 230, "depthMm": 230, "accepts": ["flask"] },
+        { "id": "2", "xMm": 240, "yMm": 0, "widthMm": 230, "depthMm": 230, "accepts": ["flask"] },
+        { "id": "3", "xMm": 0, "yMm": 240, "widthMm": 230, "depthMm": 230, "accepts": ["flask"] },
+        { "id": "4", "xMm": 240, "yMm": 240, "widthMm": 230, "depthMm": 230, "accepts": ["flask"] }
       ],
       "params": [
         { "key": "rpm", "label": "转速", "min": 0, "max": 300, "step": 10, "unit": "rpm", "default": 180 },

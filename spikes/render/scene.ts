@@ -1,5 +1,5 @@
 import type { Segment } from '../content/types'
-import { diameterAtHeightMm, heightAtVolumeMm, type VolumeTable } from '../geometry/geometry'
+import { heightAtVolumeMm, type VolumeTable } from '../geometry/geometry'
 import { formatVolume } from '../units/units'
 
 export interface FlaskView {
@@ -79,9 +79,51 @@ function outerTopY(view: FlaskView): number {
   return view.tableY - outerHeight(view)
 }
 
+interface InnerShape {
+  baseHalf: number
+  shoulderHalf: number
+  neckHalf: number
+  shoulderY: number
+  topY: number
+  innerHeightMm: number
+  shoulderHeightMm: number
+}
+
+function innerShape(view: FlaskView): InnerShape {
+  const wall = view.wallThicknessMm
+  const innerHeightMm = Math.max(0.1, view.outer.heightMm - wall)
+  const shoulderHeightMm = innerHeightMm * 0.78
+  const outerNeckHalf = view.outer.neckDiameterMm / 2
+  return {
+    baseHalf: Math.max(0.5, (view.outer.baseDiameterMm / 2 - wall) * view.scale),
+    shoulderHalf: Math.max(0.5, (outerNeckHalf * 1.18 - wall) * view.scale),
+    neckHalf: Math.max(0.5, (outerNeckHalf - wall) * view.scale),
+    shoulderY: view.tableY - shoulderHeightMm * view.scale,
+    topY: view.tableY - innerHeightMm * view.scale,
+    innerHeightMm,
+    shoulderHeightMm,
+  }
+}
+
 function innerTopY(view: FlaskView): number {
-  const last = view.segments[view.segments.length - 1]
-  return view.tableY - last.heightMm * view.scale
+  return innerShape(view).topY
+}
+
+function innerDiameterAtHeight(view: FlaskView, heightMm: number): number {
+  const wall = view.wallThicknessMm
+  const shape = innerShape(view)
+  const base = Math.max(0.1, view.outer.baseDiameterMm - 2 * wall)
+  const shoulder = Math.max(0.1, view.outer.neckDiameterMm * 1.18 - 2 * wall)
+  const neck = Math.max(0.1, view.outer.neckDiameterMm - 2 * wall)
+  const height = Math.max(0, Math.min(heightMm, shape.innerHeightMm))
+  if (height <= shape.shoulderHeightMm) {
+    const ratio = shape.shoulderHeightMm === 0 ? 0 : height / shape.shoulderHeightMm
+    return base + (shoulder - base) * ratio
+  }
+  const ratio =
+    (height - shape.shoulderHeightMm) /
+    Math.max(0.001, shape.innerHeightMm - shape.shoulderHeightMm)
+  return shoulder + (neck - shoulder) * ratio
 }
 
 function outerHalfBase(view: FlaskView): number {
@@ -93,8 +135,7 @@ function outerHalfNeck(view: FlaskView): number {
 }
 
 function innerHalfTop(view: FlaskView): number {
-  const last = view.segments[view.segments.length - 1]
-  return (last.innerDiameterMm / 2) * view.scale
+  return innerShape(view).neckHalf
 }
 
 function outerGlassSubpath(ctx: CanvasRenderingContext2D, view: FlaskView) {
@@ -126,42 +167,24 @@ function outerGlassSubpath(ctx: CanvasRenderingContext2D, view: FlaskView) {
 }
 
 function innerGlassSubpath(ctx: CanvasRenderingContext2D, view: FlaskView) {
-  const segments = view.segments
-  const bottom = segments[0]
-  const top = segments[segments.length - 1]
-  const bottomHalf = (bottom.innerDiameterMm / 2) * view.scale
-  const topHalf = (top.innerDiameterMm / 2) * view.scale
-  const topY = view.tableY - top.heightMm * view.scale
-
-  ctx.moveTo(view.x - bottomHalf, view.tableY)
-  if (segments.length === 2) {
-    ctx.lineTo(view.x - bottomHalf, topY)
-    ctx.lineTo(view.x + topHalf, topY)
-    ctx.lineTo(view.x + topHalf, view.tableY)
-    ctx.ellipse(view.x, view.tableY, bottomHalf, bottomHalf * 0.16, 0, 0, Math.PI, false)
-    ctx.closePath()
-    return
-  }
-
-  const shoulder = segments[segments.length - 2]
-  const shoulderHalf = (shoulder.innerDiameterMm / 2) * view.scale
-  const shoulderY = view.tableY - shoulder.heightMm * view.scale
+  const shape = innerShape(view)
+  ctx.moveTo(view.x - shape.baseHalf, view.tableY)
   ctx.quadraticCurveTo(
-    view.x - bottomHalf * 0.88,
-    shoulderY + (view.tableY - shoulderY) * 0.26,
-    view.x - shoulderHalf,
-    shoulderY,
+    view.x - shape.baseHalf * 0.88,
+    shape.shoulderY + (view.tableY - shape.shoulderY) * 0.26,
+    view.x - shape.shoulderHalf,
+    shape.shoulderY,
   )
-  ctx.lineTo(view.x - topHalf, topY)
-  ctx.lineTo(view.x + topHalf, topY)
-  ctx.lineTo(view.x + shoulderHalf, shoulderY)
+  ctx.lineTo(view.x - shape.neckHalf, shape.topY)
+  ctx.lineTo(view.x + shape.neckHalf, shape.topY)
+  ctx.lineTo(view.x + shape.shoulderHalf, shape.shoulderY)
   ctx.quadraticCurveTo(
-    view.x + bottomHalf * 0.88,
-    shoulderY + (view.tableY - shoulderY) * 0.26,
-    view.x + bottomHalf,
+    view.x + shape.baseHalf * 0.88,
+    shape.shoulderY + (view.tableY - shape.shoulderY) * 0.26,
+    view.x + shape.baseHalf,
     view.tableY,
   )
-  ctx.ellipse(view.x, view.tableY, bottomHalf, bottomHalf * 0.16, 0, 0, Math.PI, false)
+  ctx.ellipse(view.x, view.tableY, shape.baseHalf, shape.baseHalf * 0.16, 0, 0, Math.PI, false)
   ctx.closePath()
 }
 
@@ -308,7 +331,7 @@ function drawLiquid(ctx: CanvasRenderingContext2D, view: FlaskView) {
 
   const halfBase = outerHalfBase(view)
   const topY = view.tableY - liquidHeight * view.scale
-  const halfLiquid = (diameterAtHeightMm(view.segments, liquidHeight) / 2) * view.scale
+  const halfLiquid = (innerDiameterAtHeight(view, liquidHeight) / 2) * view.scale
 
   ctx.save()
   ctx.beginPath()
@@ -523,7 +546,7 @@ function drawGraduations(ctx: CanvasRenderingContext2D, view: FlaskView) {
     if (volumeUl > view.capacityUl) continue
     const heightMm = heightAtVolumeMm(view.table, volumeUl)
     const y = view.tableY - heightMm * view.scale
-    const halfInner = (diameterAtHeightMm(view.segments, heightMm) / 2) * view.scale
+    const halfInner = (innerDiameterAtHeight(view, heightMm) / 2) * view.scale
     const x0 = view.x + halfInner - 4
     const x1 = view.x + halfInner + 2
     ctx.beginPath()
@@ -572,7 +595,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, options: SceneOptions) 
     ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText('对比区 · 同一比例尺 0.75 px/mm · 125 : 5000 = 1 : 3.26', cardX + 14, cardY + 20)
+    ctx.fillText('对比区 · 同一比例尺 0.75 px/mm · 125 : 5000 = 1 : 2.23', cardX + 14, cardY + 20)
     ctx.restore()
 
     drawFlask(ctx, options.compare.small)
