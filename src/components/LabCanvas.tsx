@@ -27,7 +27,7 @@ interface Props {
   onAspirate: (uid: string) => void
   onDispense: (uid: string) => void
   onDispenseWaste: () => void
-  onDiscardTip: () => void
+  onDiscardTool: () => void
   onDock: (key: DockKey) => void
   onPickPour: (uid: string) => void
   onPour: (sourceUid: string, targetUid: string, volumeUl: number) => void
@@ -56,7 +56,7 @@ const POUR_RATE_UL_PER_SEC = 2500
 export function LabCanvas({
   state, index, session, selectedUid, readOnly,
   onSelect, onDropItem, onMoveItem, onLoadDevice, onUnloadDevice,
-  onAspirate, onDispense, onDispenseWaste, onDiscardTip, onDock, onPickPour, onPour,
+  onAspirate, onDispense, onDispenseWaste, onDiscardTool, onDock, onPickPour, onPour,
   onRequestSeal, onRequestLabel, onRequestDiscard, onItemContextMenu, onSession, onRange, onNotice, onPointer,
   externalDragItem, canvasRef, playheadTime,
 }: Props) {
@@ -275,7 +275,7 @@ export function LabCanvas({
     if (current.tool === 'pipette' || current.tool === 'serological' || current.tool === 'syringe') {
       if (isWaste(x, y)) {
         if (currentHeld(current)) onDispenseWaste()
-        else if (current.tool === 'pipette') onDiscardTip()
+        else onDiscardTool()
         return
       }
       if (!uid) return

@@ -17,11 +17,11 @@ interface Props {
   y: number
   onRange: (valueUl: number) => void
   onVolume: (valueUl: number) => void
-  onDiscardTip: () => void
+  onDiscardTool: () => void
 }
 
 export function FloatingHint({
-  session, index, x, y, onRange, onVolume, onDiscardTip,
+  session, index, x, y, onRange, onVolume, onDiscardTool,
 }: Props) {
   const held = currentHeld(session)
   const pipette = activePipette(session)
@@ -125,8 +125,15 @@ export function FloatingHint({
 
       {session.tool === 'pipette' && (
         <div className="hint-row">
-          <button className="btn tiny ghost" onClick={onDiscardTip}>退枪头</button>
+          <button className="btn tiny ghost" onClick={onDiscardTool}>退枪头</button>
           <span className="hint-note">滚轮调量程</span>
+        </div>
+      )}
+      {(session.tool === 'serological' || session.tool === 'syringe')
+        && (session.tool === 'serological' ? serological.state : syringe.state) !== 'none' && (
+        <div className="hint-row">
+          <button className="btn tiny ghost" onClick={onDiscardTool}>弃去</button>
+          <span className="hint-note">点弃去区也可弃去</span>
         </div>
       )}
       {session.message && <div className="hint-message">{session.message}</div>}

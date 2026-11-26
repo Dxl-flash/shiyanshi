@@ -20,6 +20,8 @@ import {
   cancelGesture,
   createSession,
   currentHeld,
+  discardSerological,
+  discardSyringe,
   discardTip,
   dispensed,
   pickPourSource,
@@ -348,7 +350,12 @@ export default function App() {
   }
   const onRange = (value: number) => setSession(setRange(sessionRef.current, value, index))
   const onVolume = (value: number) => setSession(setToolVolume(sessionRef.current, value, index))
-  const onDiscardTip = () => commitSession(discardTip(sessionRef.current))
+  const onDiscardTool = () => {
+    const current = sessionRef.current
+    if (current.tool === 'pipette') commitSession(discardTip(current))
+    else if (current.tool === 'serological') commitSession(discardSerological(current))
+    else if (current.tool === 'syringe') commitSession(discardSyringe(current))
+  }
 
   const startReplay = (step: number) => {
     setReplayStep(step)
@@ -406,7 +413,7 @@ export default function App() {
             onAspirate={onAspirate}
             onDispense={onDispense}
             onDispenseWaste={onDispenseWaste}
-            onDiscardTip={onDiscardTip}
+            onDiscardTool={onDiscardTool}
             onDock={onDock}
             onPickPour={onPickPour}
             onPour={onPour}
@@ -438,7 +445,7 @@ export default function App() {
                 y={hintPoint.y}
                 onRange={onRange}
                 onVolume={onVolume}
-                onDiscardTip={onDiscardTip}
+                onDiscardTool={onDiscardTool}
               />
             </>
           )}

@@ -297,6 +297,34 @@ test('移液管、注射器与滤器：取液量在提示里输入，滤器随�
   await expect(page.locator('.toast')).toContainText('已使用')
 })
 
+test('移液管与注射器排空后点弃去区可弃去（spec 5.4 流程 D）', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 120, 180)
+  await place(page, 'lb-broth', 330, 180)
+  const box = await canvasBox(page)
+
+  // 移液管：取用 → 吸液 → 排空 → 点弃去区。
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
+  await clickDock(page, 'serological')
+  await page.mouse.click(box.x + 356, box.y + 224)
+  await page.mouse.click(box.x + 157, box.y + 228)
+  await page.mouse.move(box.x + 250, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('使用中 ·')
+  await clickWaste(page)
+  await expect(page.locator('.floating-hint')).toContainText('移液管：未取')
+
+  // 注射器：取用 → 吸液 → 排空 → 点弃去区（滤器一并弃去）。
+  await page.locator('.toolrail-list').getByRole('button', { name: '注射器' }).click()
+  await clickDock(page, 'syringe')
+  await clickDock(page, 'filter')
+  await page.mouse.click(box.x + 356, box.y + 224)
+  await page.mouse.click(box.x + 157, box.y + 228)
+  await page.mouse.move(box.x + 250, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('注射器：已使用')
+  await clickWaste(page)
+  await expect(page.locator('.floating-hint')).toContainText('注射器：未取')
+})
+
 test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
