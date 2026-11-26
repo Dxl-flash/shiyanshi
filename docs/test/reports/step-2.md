@@ -3,11 +3,22 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-11-26 |
-| 分支 / 提交 | `main`；第 2 步完成，tag `step2-core`（提交号以 `git log -1` 为准） |
+| 分支 / 提交 | `main`；第 2 步提交 `96aef3a`，tag `step2-core` 指向它；窗口 2 两页原型提交 `b7ead34` |
 | 环境 | Windows 11；Node v24.15.0；Vite 5.4.21；Vitest 2.1.9；Playwright 1.65.1 + Chromium |
 | 结论 | **通过**：现有旧界面功能全部可用；新领域层、命令、状态机、存档 v2 与旧存档迁移完成；单元测试 124 条、端到端 13 条全部通过 |
 
 ---
+
+## 0. 交付核对（2026-11-26）
+
+| 交付项 | 结果 |
+|---|---|
+| 代码 + 测试 + `docs/test/reports/step-2.md` | ✅ 代码在 `src/domain/`、`src/engine/store.ts` 等；测试在 `tests/domain/`、`tests/e2e/legacy-flow.spec.ts`；本报告已入库 |
+| 一个 commit，信息带 `step2` | ✅ `96aef3a feat: 完成第 2 步内核重构（step2）` |
+| tag `step2-core` | ✅ 指向 `96aef3a`；当前 HEAD 是窗口 2 的 `b7ead34`，工作区干净 |
+| 中文交付说明 | ✅ 本报告第 2、5、6、8 节；对话中另给了一份简要说明 |
+
+> 窗口 2 的两页原型是第 2 步之后的独立提交 `b7ead34`，不属于 `step2-core` 标签本身；打开第 3 步窗口时从当前 HEAD 开始即可，原型文件都在。
 
 ## 1. 已完成内容
 
@@ -171,9 +182,9 @@ npm run dev
 
 ## 9. 下一步
 
-第 2 步完成，tag `step2-core`。按 `docs/plan/coding-runbook.md` 的**窗口 2** 开新对话，补两页原型：
+第 2 步完成，tag `step2-core`（`96aef3a`）。窗口 2 的两页原型已完成并提交（`b7ead34`）：
 
 1. `docs/prototype/pipette-flow.html`：spec 5.4 流程 A 的 7 个状态。
 2. `docs/prototype/timeline-delete.html`：时间线悬停菜单、删除、恢复、失效、从这里继续。
 
-第 3 步开工前，用户需要确认这两页原型。
+两页经用户确认后，按 `docs/plan/coding-runbook.md` 的**窗口 3** 进入第 3 步「可视化操作」；第 3 步开工前请以当前 HEAD（含两页原型）为基线。
