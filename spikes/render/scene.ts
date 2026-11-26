@@ -440,6 +440,132 @@ function drawFrontGlass(ctx: CanvasRenderingContext2D, view: FlaskView) {
   ctx.restore()
 }
 
+function drawVentCap(ctx: CanvasRenderingContext2D, view: FlaskView) {
+  const x = view.x
+  const mouthY = outerTopY(view) - 2
+  const neckHalf = outerHalfNeck(view)
+  const capHalf = neckHalf * 1.12
+  const capHeightMm = Math.max(12, Math.min(32, view.outer.neckDiameterMm * 0.45))
+  const height = capHeightMm * view.scale
+  const topY = mouthY - height
+  const ellipseRatio = 0.30
+
+  const bodyPath = () => {
+    ctx.beginPath()
+    ctx.moveTo(x - capHalf, mouthY)
+    ctx.lineTo(x - capHalf, topY)
+    ctx.ellipse(x, topY, capHalf, capHalf * ellipseRatio, 0, Math.PI, Math.PI * 2, false)
+    ctx.lineTo(x + capHalf, mouthY)
+    ctx.ellipse(x, mouthY, capHalf, capHalf * ellipseRatio, 0, 0, Math.PI, false)
+    ctx.closePath()
+  }
+
+  ctx.save()
+
+  ctx.beginPath()
+  ctx.ellipse(x, mouthY + 2, capHalf * 1.04, capHalf * 0.18, 0, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(20, 30, 45, 0.14)'
+  ctx.fill()
+
+  bodyPath()
+  const body = ctx.createLinearGradient(x - capHalf, 0, x + capHalf, 0)
+  body.addColorStop(0, '#EAF1F8')
+  body.addColorStop(0.18, '#DDE7F1')
+  body.addColorStop(0.55, '#CFDBE7')
+  body.addColorStop(0.82, '#BFCDDC')
+  body.addColorStop(1, '#AEBFD0')
+  ctx.fillStyle = body
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(30, 55, 75, 0.55)'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+
+  ctx.save()
+  bodyPath()
+  ctx.clip()
+  ctx.strokeStyle = 'rgba(70, 95, 120, 0.18)'
+  ctx.lineWidth = 1
+  const ribCount = 14
+  for (let index = 0; index < ribCount; index += 1) {
+    const ratio = (index + 0.5) / ribCount
+    const ribX = -capHalf + capHalf * 2 * ratio
+    ctx.beginPath()
+    ctx.moveTo(x + ribX, mouthY - 2)
+    ctx.lineTo(x + ribX, topY + 3)
+    ctx.stroke()
+  }
+
+  ctx.strokeStyle = 'rgba(70, 95, 120, 0.22)'
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.ellipse(x, mouthY - 1, capHalf * 0.98, capHalf * ellipseRatio * 0.98, 0, 0.1, Math.PI - 0.1)
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.beginPath()
+  ctx.ellipse(x, topY, capHalf, capHalf * ellipseRatio, 0, 0, Math.PI * 2)
+  const topFill = ctx.createLinearGradient(0, topY - capHalf * ellipseRatio, 0, topY + capHalf * ellipseRatio)
+  topFill.addColorStop(0, '#F6FAFD')
+  topFill.addColorStop(1, '#DCE7F2')
+  ctx.fillStyle = topFill
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(30, 55, 75, 0.55)'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+
+  const filterHalf = capHalf * 0.62
+  ctx.beginPath()
+  ctx.ellipse(x, topY, filterHalf, filterHalf * ellipseRatio, 0, 0, Math.PI * 2)
+  ctx.fillStyle = '#F1F6FB'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(70, 100, 125, 0.28)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.ellipse(x, topY, filterHalf * 0.92, filterHalf * ellipseRatio * 0.92, 0, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.fillStyle = 'rgba(70, 100, 125, 0.18)'
+  for (let row = 0; row < 3; row += 1) {
+    for (let column = 0; column < 3; column += 1) {
+      const dx = (column - 1) * filterHalf * 0.45
+      const dy = (row - 1) * filterHalf * ellipseRatio * 0.45
+      ctx.beginPath()
+      ctx.arc(x + dx, topY + dy, Math.max(0.8, filterHalf * 0.045), 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.restore()
+
+  ctx.beginPath()
+  ctx.ellipse(x, topY, filterHalf * 0.22, filterHalf * ellipseRatio * 0.22, 0, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(50, 75, 95, 0.25)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+  ctx.lineWidth = 0.8
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.ellipse(x, topY, capHalf * 0.96, capHalf * ellipseRatio * 0.96, 0, 0.12, Math.PI - 0.12)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+
+  ctx.save()
+  bodyPath()
+  ctx.clip()
+  const highlight = ctx.createLinearGradient(x - capHalf * 0.85, 0, x - capHalf * 0.35, 0)
+  highlight.addColorStop(0, 'rgba(255, 255, 255, 0)')
+  highlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.45)')
+  highlight.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = highlight
+  ctx.fillRect(x - capHalf * 0.9, topY, capHalf * 0.6, mouthY - topY)
+  ctx.restore()
+
+  ctx.restore()
+}
+
 function drawRimAndSeal(ctx: CanvasRenderingContext2D, view: FlaskView) {
   const top = outerTopY(view)
   const halfNeck = outerHalfNeck(view)
@@ -465,35 +591,9 @@ function drawRimAndSeal(ctx: CanvasRenderingContext2D, view: FlaskView) {
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.60)'
   ctx.lineWidth = 1.5
   ctx.stroke()
-
-  if (view.sealed) {
-    ctx.shadowColor = 'rgba(20, 30, 45, 0.18)'
-    ctx.shadowBlur = 6
-    ctx.shadowOffsetY = 2
-    ctx.beginPath()
-    ctx.ellipse(view.x, top - 3, halfNeck * 1.12, halfNeck * 0.40, 0, 0, Math.PI * 2)
-    ctx.fillStyle = '#E6F0F8'
-    ctx.fill()
-    ctx.shadowColor = 'transparent'
-    ctx.shadowBlur = 0
-    ctx.shadowOffsetY = 0
-    ctx.strokeStyle = 'rgba(30, 55, 75, 0.45)'
-    ctx.lineWidth = 1.2
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.ellipse(view.x, top - 4, halfNeck * 0.85, halfNeck * 0.29, 0, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
-    ctx.fill()
-
-    for (let index = -1; index <= 1; index += 1) {
-      ctx.beginPath()
-      ctx.arc(view.x + index * halfNeck * 0.45, top - 4, 2, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(47, 111, 237, 0.35)'
-      ctx.fill()
-    }
-  }
   ctx.restore()
+
+  if (view.sealed) drawVentCap(ctx, view)
 }
 
 function drawLabel(ctx: CanvasRenderingContext2D, view: FlaskView) {
