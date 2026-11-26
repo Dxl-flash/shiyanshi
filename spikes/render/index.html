@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2.5D 摇瓶渲染 · 技术验证</title>
+<style>
+  :root {
+    --bg: #F4F6F9;
+    --panel: #FFFFFF;
+    --line: #E4E8EE;
+    --line-strong: #CDD5DF;
+    --text: #1E2632;
+    --muted: #6C7889;
+    --accent: #2F6FED;
+    --accent-soft: #EAF1FE;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .07);
+    --shadow-lift: 0 6px 20px rgba(16, 24, 40, .10);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  #panel {
+    position: fixed;
+    left: 24px;
+    top: 24px;
+    width: 304px;
+    padding: 16px 18px 14px;
+    background: rgba(255, 255, 255, .94);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lift);
+    backdrop-filter: blur(8px);
+  }
+  #panel[hidden] { display: none; }
+  .kicker {
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: .04em;
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-size: 19px;
+    font-weight: 650;
+  }
+  .sub {
+    margin: 2px 0 14px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 0 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .row #volume-label {
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    margin: 0 0 6px;
+    accent-color: var(--accent);
+  }
+  select {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 7px 0;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .check input { accent-color: var(--accent); }
+  .readout {
+    margin: 12px 0 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #F6F8FA;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .drag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 0;
+    font-size: 12px;
+  }
+  button {
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #F6F8FB; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .reset {
+    width: 100%;
+    margin-top: 10px;
+    background: var(--accent-soft);
+    border-color: #C9D9FB;
+    color: var(--accent);
+  }
+  .hint {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .fps {
+    position: fixed;
+    right: 20px;
+    top: 20px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .9);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fps[hidden] { display: none; }
+</style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="panel">
+    <div class="kicker">spec v1.5 · 编码第 1 步 · S1-04 / S1-05</div>
+    <h1>2.5D 摇瓶渲染</h1>
+    <p class="sub">液面 / 玻璃 / 晃动 / 一次拖动一条记录</p>
+
+    <div class="row"><span>体积</span><span id="volume-label">125 mL</span></div>
+    <input id="volume" type="range" min="0" max="250" step="1" value="125">
+
+    <div class="row"><span>试剂</span><select id="reagent"></select></div>
+
+    <label class="check"><input id="shake" type="checkbox"> 摇晃（摇床运行）</label>
+    <label class="check"><input id="seal" type="checkbox"> 盖透气膜</label>
+    <label class="check"><input id="compare" type="checkbox" checked> 显示 125 / 5000 mL 对比</label>
+
+    <div id="readout" class="readout"></div>
+
+    <div class="drag-row">
+      <span id="history">拖动记录：0 条</span>
+      <button id="undo" disabled>撤销</button>
+    </div>
+    <div class="hint">拖动左侧摇瓶：一次拖动只记 1 条；按 Esc 取消本次拖动。</div>
+
+    <button id="reset" class="reset">重置</button>
+  </div>
+
+  <div id="fps" class="fps">— FPS</div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

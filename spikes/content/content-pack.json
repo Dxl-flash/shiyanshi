@@ -1,0 +1,357 @@
+{
+  "formatVersion": 1,
+  "packId": "spike-bio-lab",
+  "packVersion": "0.1.0",
+  "name": "第 1 步技术验证内容包",
+  "reagents": [
+    {
+      "id": "lb-broth",
+      "name": "LB 液体培养基",
+      "shortName": "LB培养基",
+      "color": "#d9c98a",
+      "appearance": "clear",
+      "bottleVolumeUl": 500000,
+      "source": "builtin",
+      "desc": "细菌液体培养基，淡黄色澄清"
+    },
+    {
+      "id": "ampicillin",
+      "name": "氨苄青霉素",
+      "shortName": "氨苄",
+      "color": "#e6cf9f",
+      "appearance": "clear",
+      "bottleVolumeUl": 100000,
+      "source": "builtin",
+      "desc": "抗生素母液，淡琥珀色"
+    },
+    {
+      "id": "water",
+      "name": "无菌蒸馏水",
+      "shortName": "蒸馏水",
+      "color": "#d8ecf7",
+      "appearance": "clear",
+      "bottleVolumeUl": 500000,
+      "source": "builtin",
+      "desc": "无菌去离子水"
+    },
+    {
+      "id": "phenol-red",
+      "name": "酚红指示剂",
+      "shortName": "酚红",
+      "color": "#e5a0a8",
+      "appearance": "clear",
+      "bottleVolumeUl": 100000,
+      "source": "builtin",
+      "desc": "pH 指示剂，酸性偏黄碱性偏红"
+    }
+  ],
+  "containers": [
+    {
+      "id": "flask-125",
+      "name": "125 mL 三角摇瓶",
+      "shortName": "125 mL 摇瓶",
+      "kind": "flask",
+      "visual": "flask",
+      "material": "glass",
+      "capacityUl": 125000,
+      "recommendedFillRatio": [0.1, 0.2],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "open",
+      "singleUse": "none",
+      "stock": false,
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 52.2 },
+          { "heightMm": 87.4, "innerDiameterMm": 28 },
+          { "heightMm": 112, "innerDiameterMm": 24 }
+        ],
+        "mouth": { "heightMm": 112, "outerDiameterMm": 28 },
+        "wallThicknessMm": 1.5,
+        "graduationsMl": [25, 50, 75, 100, 125],
+        "outer": { "heightMm": 112, "baseDiameterMm": 67, "neckDiameterMm": 28 }
+      }
+    },
+    {
+      "id": "flask-250",
+      "name": "250 mL 三角摇瓶",
+      "shortName": "250 mL 摇瓶",
+      "kind": "flask",
+      "visual": "flask",
+      "material": "glass",
+      "capacityUl": 250000,
+      "recommendedFillRatio": [0.1, 0.2],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "open",
+      "singleUse": "none",
+      "stock": false,
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 66.3 },
+          { "heightMm": 110, "innerDiameterMm": 34 },
+          { "heightMm": 141, "innerDiameterMm": 30 }
+        ],
+        "mouth": { "heightMm": 141, "outerDiameterMm": 34 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [50, 100, 150, 200, 250],
+        "outer": { "heightMm": 145, "baseDiameterMm": 85, "neckDiameterMm": 34 }
+      }
+    },
+    {
+      "id": "flask-500",
+      "name": "500 mL 三角摇瓶",
+      "shortName": "500 mL 摇瓶",
+      "kind": "flask",
+      "visual": "flask",
+      "material": "glass",
+      "capacityUl": 500000,
+      "recommendedFillRatio": [0.1, 0.2],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "open",
+      "singleUse": "none",
+      "stock": false,
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 81.9 },
+          { "heightMm": 140.4, "innerDiameterMm": 34 },
+          { "heightMm": 180, "innerDiameterMm": 30 }
+        ],
+        "mouth": { "heightMm": 180, "outerDiameterMm": 34 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [100, 200, 300, 400, 500],
+        "outer": { "heightMm": 180, "baseDiameterMm": 105, "neckDiameterMm": 34 }
+      }
+    },
+    {
+      "id": "flask-1000",
+      "name": "1000 mL 三角摇瓶",
+      "shortName": "1000 mL 摇瓶",
+      "kind": "flask",
+      "visual": "flask",
+      "material": "glass",
+      "capacityUl": 1000000,
+      "recommendedFillRatio": [0.1, 0.2],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "open",
+      "singleUse": "none",
+      "stock": false,
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 102.2 },
+          { "heightMm": 171.6, "innerDiameterMm": 42 },
+          { "heightMm": 220, "innerDiameterMm": 38 }
+        ],
+        "mouth": { "heightMm": 220, "outerDiameterMm": 42 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [200, 400, 600, 800, 1000],
+        "outer": { "heightMm": 220, "baseDiameterMm": 131, "neckDiameterMm": 42 }
+      }
+    },
+    {
+      "id": "flask-3000",
+      "name": "3000 mL 三角摇瓶",
+      "shortName": "3000 mL 摇瓶",
+      "kind": "flask",
+      "visual": "flask",
+      "material": "glass",
+      "capacityUl": 3000000,
+      "recommendedFillRatio": [0.1, 0.2],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "open",
+      "singleUse": "none",
+      "stock": false,
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 145.9 },
+          { "heightMm": 241.8, "innerDiameterMm": 52 },
+          { "heightMm": 310, "innerDiameterMm": 48 }
+        ],
+        "mouth": { "heightMm": 310, "outerDiameterMm": 52 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [500, 1000, 1500, 2000, 2500, 3000],
+        "outer": { "heightMm": 310, "baseDiameterMm": 187, "neckDiameterMm": 52 }
+      }
+    },
+    {
+      "id": "flask-5000",
+      "name": "5000 mL 三角摇瓶",
+      "shortName": "5000 mL 摇瓶",
+      "kind": "flask",
+      "visual": "flask",
+      "material": "glass",
+      "capacityUl": 5000000,
+      "recommendedFillRatio": [0.1, 0.2],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "open",
+      "singleUse": "none",
+      "stock": false,
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 171.6 },
+          { "heightMm": 284.7, "innerDiameterMm": 52 },
+          { "heightMm": 365, "innerDiameterMm": 48 }
+        ],
+        "mouth": { "heightMm": 365, "outerDiameterMm": 52 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [1000, 2000, 3000, 4000, 5000],
+        "outer": { "heightMm": 365, "baseDiameterMm": 220, "neckDiameterMm": 52 }
+      }
+    },
+    {
+      "id": "bottle-lb-500",
+      "name": "LB 培养基瓶",
+      "shortName": "LB瓶",
+      "kind": "stockBottle",
+      "visual": "bottle",
+      "material": "glass",
+      "capacityUl": 500000,
+      "recommendedFillRatio": [0, 1],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "closed",
+      "singleUse": "none",
+      "stock": true,
+      "reagentId": "lb-broth",
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 82 },
+          { "heightMm": 176, "innerDiameterMm": 82 }
+        ],
+        "mouth": { "heightMm": 176, "outerDiameterMm": 45 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [],
+        "outer": { "heightMm": 181, "baseDiameterMm": 86, "neckDiameterMm": 45 }
+      }
+    },
+    {
+      "id": "bottle-amp-100",
+      "name": "氨苄青霉素瓶",
+      "shortName": "氨苄瓶",
+      "kind": "stockBottle",
+      "visual": "bottle",
+      "material": "glass",
+      "capacityUl": 100000,
+      "recommendedFillRatio": [0, 1],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "closed",
+      "singleUse": "none",
+      "stock": true,
+      "reagentId": "ampicillin",
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 50 },
+          { "heightMm": 100, "innerDiameterMm": 50 }
+        ],
+        "mouth": { "heightMm": 100, "outerDiameterMm": 45 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [],
+        "outer": { "heightMm": 105, "baseDiameterMm": 56, "neckDiameterMm": 45 }
+      }
+    },
+    {
+      "id": "bottle-water-500",
+      "name": "无菌蒸馏水瓶",
+      "shortName": "水瓶",
+      "kind": "stockBottle",
+      "visual": "bottle",
+      "material": "glass",
+      "capacityUl": 500000,
+      "recommendedFillRatio": [0, 1],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "closed",
+      "singleUse": "none",
+      "stock": true,
+      "reagentId": "water",
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 82 },
+          { "heightMm": 176, "innerDiameterMm": 82 }
+        ],
+        "mouth": { "heightMm": 176, "outerDiameterMm": 45 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [],
+        "outer": { "heightMm": 181, "baseDiameterMm": 86, "neckDiameterMm": 45 }
+      }
+    },
+    {
+      "id": "bottle-phenol-100",
+      "name": "酚红指示剂瓶",
+      "shortName": "酚红瓶",
+      "kind": "stockBottle",
+      "visual": "bottle",
+      "material": "glass",
+      "capacityUl": 100000,
+      "recommendedFillRatio": [0, 1],
+      "defaultSealId": "screw-cap",
+      "initialSealState": "closed",
+      "singleUse": "none",
+      "stock": true,
+      "reagentId": "phenol-red",
+      "geometry": {
+        "unit": "mm",
+        "segments": [
+          { "heightMm": 0, "innerDiameterMm": 50 },
+          { "heightMm": 100, "innerDiameterMm": 50 }
+        ],
+        "mouth": { "heightMm": 100, "outerDiameterMm": 45 },
+        "wallThicknessMm": 2,
+        "graduationsMl": [],
+        "outer": { "heightMm": 105, "baseDiameterMm": 56, "neckDiameterMm": 45 }
+      }
+    }
+  ],
+  "seals": [
+    { "id": "screw-cap", "name": "螺旋盖", "visual": "screwCap", "singleUse": false },
+    { "id": "silicone-stopper", "name": "硅胶塞", "visual": "siliconeStopper", "singleUse": false },
+    { "id": "vent-membrane", "name": "透气膜", "visual": "ventMembrane", "singleUse": true },
+    { "id": "sealing-film", "name": "封口膜", "visual": "sealingFilm", "singleUse": true },
+    { "id": "aluminum-foil", "name": "铝箔", "visual": "aluminumFoil", "singleUse": true }
+  ],
+  "equipment": [
+    {
+      "id": "shaker",
+      "name": "恒温摇床",
+      "shortName": "摇床",
+      "visual": "shaker",
+      "footprintMm": { "width": 510, "depth": 705 },
+      "heightMm": 525,
+      "slots": [
+        { "id": "1", "xMm": 0, "yMm": 0, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] },
+        { "id": "2", "xMm": 225, "yMm": 0, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] },
+        { "id": "3", "xMm": 0, "yMm": 225, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] },
+        { "id": "4", "xMm": 225, "yMm": 225, "widthMm": 220, "depthMm": 220, "accepts": ["flask"] }
+      ],
+      "params": [
+        { "key": "rpm", "label": "转速", "min": 0, "max": 300, "step": 10, "unit": "rpm", "default": 180 },
+        { "key": "temp", "label": "温度", "min": 4, "max": 60, "step": 1, "unit": "℃", "default": 37 }
+      ]
+    }
+  ],
+  "tools": [
+    { "id": "pipette-p20", "name": "2–20 μL 移液枪", "shortName": "移液枪 P20", "kind": "pipette", "rangeUl": [2, 20], "requiresTipId": "tip-20", "bodySingleUse": false },
+    { "id": "pipette-p200", "name": "20–200 μL 移液枪", "shortName": "移液枪 P200", "kind": "pipette", "rangeUl": [20, 200], "requiresTipId": "tip-200", "bodySingleUse": false },
+    { "id": "pipette-p1000", "name": "100–1000 μL 移液枪", "shortName": "移液枪 P1000", "kind": "pipette", "rangeUl": [100, 1000], "requiresTipId": "tip-1000", "bodySingleUse": false },
+    { "id": "serological-pipette", "name": "一次性移液管", "shortName": "移液管", "kind": "serologicalPipette", "rangeUl": [100, 10000], "defaultUl": 1000, "bodySingleUse": true },
+    { "id": "syringe", "name": "一次性注射器", "shortName": "注射器", "kind": "syringe", "rangeUl": [1000, 10000], "defaultUl": 1000, "bodySingleUse": true }
+  ],
+  "consumables": [
+    { "id": "tip-20", "name": "20 μL 枪头", "kind": "pipetteTip", "singleUse": "tool" },
+    { "id": "tip-200", "name": "200 μL 枪头", "kind": "pipetteTip", "singleUse": "tool" },
+    { "id": "tip-1000", "name": "1000 μL 枪头", "kind": "pipetteTip", "singleUse": "tool" },
+    { "id": "filter-025", "name": "针头式滤器", "kind": "filter", "singleUse": "tool" }
+  ],
+  "consumableBoxes": [
+    { "id": "tip-box-20", "name": "20 μL 枪头盒", "providesId": "tip-20", "providesKind": "consumable", "visual": "tipbox" },
+    { "id": "tip-box-200", "name": "200 μL 枪头盒", "providesId": "tip-200", "providesKind": "consumable", "visual": "tipbox" },
+    { "id": "tip-box-1000", "name": "1000 μL 枪头盒", "providesId": "tip-1000", "providesKind": "consumable", "visual": "tipbox" },
+    { "id": "pipette-box", "name": "移液管盒", "providesId": "serological-pipette", "providesKind": "tool", "visual": "pipetteBox" },
+    { "id": "filter-box", "name": "滤器盒", "providesId": "filter-025", "providesKind": "consumable", "visual": "filterBox" }
+  ]
+}
