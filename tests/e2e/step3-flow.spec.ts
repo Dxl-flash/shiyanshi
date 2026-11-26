@@ -174,6 +174,31 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   expect(all.some((action) => action.type === 'STOP_DEVICE')).toBe(true)
 })
 
+test('枪头排空后不显示液体颜色，持液时才显示（D-75）', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  await place(page, 'lb-broth', 330, 200)
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
+  await clickDock(page, 'tip')
+
+  const box = await canvasBox(page)
+  const liquidStyle = () => page.evaluate(() => {
+    const el = document.querySelector('.grip-liquid')
+    return el ? getComputedStyle(el).backgroundColor : 'none'
+  })
+
+  // 吸液后：枪头内显示 LB 的淡黄色。
+  await page.mouse.click(box.x + 356, box.y + 244)
+  await page.mouse.move(box.x + 300, box.y + 380)
+  await expect.poll(liquidStyle).not.toBe('rgba(0, 0, 0, 0)')
+
+  // 排入容器后：液体排空，枪头不再带液体颜色。
+  await page.mouse.click(box.x + 187, box.y + 248)
+  await expect.poll(liquidStyle).toBe('rgba(0, 0, 0, 0)')
+  await page.mouse.move(box.x + 300, box.y + 380)
+  await expect(page.locator('.floating-hint')).toContainText('使用中')
+})
+
 test('浮动提示：输入框可点击输入，退枪头按钮可用，工具模型跟随鼠标', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)

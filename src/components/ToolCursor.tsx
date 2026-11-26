@@ -34,13 +34,14 @@ function heldColor(session: Session): string | null {
  * 第 4 步再换成随真实比例与光照的拟真绘制；本步先保证能看出手里拿的是什么、枪头里是什么颜色。
  */
 export function ToolCursor({ session, x, y }: Props) {
+  // 只在真的持有液体时显示液体颜色；排空后不染色（D-75）。
+  // 「使用中」的区分靠变暗外观 + 浮动提示里的溶液名标记。
   const color = heldColor(session)
   const pipette = activePipette(session)
   const hasTip = session.tool !== 'pipette' || pipette.tip !== 'none'
-  const tipUsed = session.tool === 'pipette' && pipette.tip === 'used'
+  const tipUsed = session.tool === 'pipette'
+    && (pipette.tip === 'inUse' || pipette.tip === 'used')
   const tipColor = color
-    ?? (session.tool === 'pipette' && pipette.tip === 'inUse' ? pipette.mark?.solutionColor : null)
-    ?? (session.tool === 'serological' && session.serological.state === 'inUse' ? session.serological.mark?.solutionColor : null)
 
   if (session.tool === 'pipette') {
     return (
@@ -66,12 +67,13 @@ export function ToolCursor({ session, x, y }: Props) {
   }
 
   if (session.tool === 'serological') {
+    const seroUsed = session.serological.state === 'inUse' || session.serological.state === 'used'
     return (
       <div className="tool-cursor" style={{ left: x, top: y }} aria-hidden="true">
         <div className="sero-body">
           <div className="sero-bulb" />
-          <div className="sero-tube">
-            <span className="sero-liquid" style={tipColor ? { background: tipColor } : undefined} />
+          <div className={seroUsed ? 'sero-tube used' : 'sero-tube'}>
+            <span className="sero-liquid" style={color ? { background: color } : undefined} />
           </div>
         </div>
       </div>

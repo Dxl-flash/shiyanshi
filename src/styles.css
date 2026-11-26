@@ -170,6 +170,7 @@ button, input, select { font-family: inherit; }
   overflow: hidden;
 }
 .sero-liquid { position: absolute; left: 1px; bottom: 0; width: 8px; height: 70%; opacity: .9; }
+.sero-tube.used { filter: saturate(.45) brightness(.72); }
 .syringe-body { position: absolute; left: -11px; bottom: 0; width: 22px; height: 96px; }
 .syringe-plunger {
   position: absolute; left: 5px; top: 0; width: 12px; height: 14px;
