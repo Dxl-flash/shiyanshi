@@ -1,5 +1,6 @@
 import type { Segment } from '../content/types'
 import { diameterAtHeightMm, heightAtVolumeMm, type VolumeTable } from '../geometry/geometry'
+import { formatVolume } from '../units/units'
 
 export interface FlaskView {
   x: number
@@ -11,6 +12,7 @@ export interface FlaskView {
   capacityUl: number
   volumeUl: number
   colorHex: string
+  wallThicknessMm: number
   sloshRad: number
   shaking: boolean
   sealed: boolean
@@ -64,15 +66,45 @@ function shadeHex(hex: string, amount: number): string {
   return `rgb(${clamp(r + amount)}, ${clamp(g + amount)}, ${clamp(b + amount)})`
 }
 
-function glassPath(ctx: CanvasRenderingContext2D, view: FlaskView) {
-  const height = view.outer.heightMm * view.scale
-  const halfBase = (view.outer.baseDiameterMm / 2) * view.scale
-  const halfNeck = (view.outer.neckDiameterMm / 2) * view.scale
-  const topY = view.tableY - height
+function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgb(hex)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function outerHeight(view: FlaskView): number {
+  return view.outer.heightMm * view.scale
+}
+
+function outerTopY(view: FlaskView): number {
+  return view.tableY - outerHeight(view)
+}
+
+function innerTopY(view: FlaskView): number {
+  const last = view.segments[view.segments.length - 1]
+  return view.tableY - last.heightMm * view.scale
+}
+
+function outerHalfBase(view: FlaskView): number {
+  return (view.outer.baseDiameterMm / 2) * view.scale
+}
+
+function outerHalfNeck(view: FlaskView): number {
+  return (view.outer.neckDiameterMm / 2) * view.scale
+}
+
+function innerHalfTop(view: FlaskView): number {
+  const last = view.segments[view.segments.length - 1]
+  return (last.innerDiameterMm / 2) * view.scale
+}
+
+function outerGlassSubpath(ctx: CanvasRenderingContext2D, view: FlaskView) {
+  const height = outerHeight(view)
+  const halfBase = outerHalfBase(view)
+  const halfNeck = outerHalfNeck(view)
+  const topY = outerTopY(view)
   const shoulderY = view.tableY - height * 0.78
   const halfShoulder = halfNeck * 1.18
 
-  ctx.beginPath()
   ctx.moveTo(view.x - halfBase, view.tableY)
   ctx.quadraticCurveTo(
     view.x - halfBase * 0.86,
@@ -93,71 +125,180 @@ function glassPath(ctx: CanvasRenderingContext2D, view: FlaskView) {
   ctx.closePath()
 }
 
+function innerGlassSubpath(ctx: CanvasRenderingContext2D, view: FlaskView) {
+  const segments = view.segments
+  const bottom = segments[0]
+  const top = segments[segments.length - 1]
+  const bottomHalf = (bottom.innerDiameterMm / 2) * view.scale
+  const topHalf = (top.innerDiameterMm / 2) * view.scale
+  const topY = view.tableY - top.heightMm * view.scale
+
+  ctx.moveTo(view.x - bottomHalf, view.tableY)
+  if (segments.length === 2) {
+    ctx.lineTo(view.x - bottomHalf, topY)
+    ctx.lineTo(view.x + topHalf, topY)
+    ctx.lineTo(view.x + topHalf, view.tableY)
+    ctx.ellipse(view.x, view.tableY, bottomHalf, bottomHalf * 0.16, 0, 0, Math.PI, false)
+    ctx.closePath()
+    return
+  }
+
+  const shoulder = segments[segments.length - 2]
+  const shoulderHalf = (shoulder.innerDiameterMm / 2) * view.scale
+  const shoulderY = view.tableY - shoulder.heightMm * view.scale
+  ctx.quadraticCurveTo(
+    view.x - bottomHalf * 0.88,
+    shoulderY + (view.tableY - shoulderY) * 0.26,
+    view.x - shoulderHalf,
+    shoulderY,
+  )
+  ctx.lineTo(view.x - topHalf, topY)
+  ctx.lineTo(view.x + topHalf, topY)
+  ctx.lineTo(view.x + shoulderHalf, shoulderY)
+  ctx.quadraticCurveTo(
+    view.x + bottomHalf * 0.88,
+    shoulderY + (view.tableY - shoulderY) * 0.26,
+    view.x + bottomHalf,
+    view.tableY,
+  )
+  ctx.ellipse(view.x, view.tableY, bottomHalf, bottomHalf * 0.16, 0, 0, Math.PI, false)
+  ctx.closePath()
+}
+
 function drawBackground(ctx: CanvasRenderingContext2D, width: number, height: number) {
   const background = ctx.createLinearGradient(0, 0, 0, height)
-  background.addColorStop(0, '#F7F9FC')
-  background.addColorStop(1, '#E9EEF4')
+  background.addColorStop(0, '#E9EEF4')
+  background.addColorStop(1, '#D6DEE8')
   ctx.fillStyle = background
   ctx.fillRect(0, 0, width, height)
 
   const tableY = height * 0.82
   const table = ctx.createLinearGradient(0, tableY, 0, height)
-  table.addColorStop(0, '#EEF2F7')
-  table.addColorStop(1, '#E3E9F0')
+  table.addColorStop(0, '#D7DFE9')
+  table.addColorStop(1, '#C7D2DE')
   ctx.fillStyle = table
   ctx.fillRect(0, tableY, width, height - tableY)
 
-  ctx.strokeStyle = 'rgba(120, 140, 160, 0.22)'
+  ctx.strokeStyle = 'rgba(120, 140, 160, 0.35)'
   ctx.lineWidth = 1
   ctx.beginPath()
   ctx.moveTo(0, tableY + 0.5)
   ctx.lineTo(width, tableY + 0.5)
   ctx.stroke()
 
-  ctx.strokeStyle = 'rgba(120, 140, 160, 0.06)'
+  ctx.strokeStyle = 'rgba(90, 110, 130, 0.055)'
   for (let x = 0; x <= width; x += 48) {
     ctx.beginPath()
     ctx.moveTo(x + 0.5, tableY)
     ctx.lineTo(x + 0.5, height)
     ctx.stroke()
   }
+
+  const vignette = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.55,
+    Math.min(width, height) * 0.22,
+    width * 0.5,
+    height * 0.55,
+    Math.max(width, height) * 0.78,
+  )
+  vignette.addColorStop(0, 'rgba(25, 35, 50, 0)')
+  vignette.addColorStop(1, 'rgba(25, 35, 50, 0.10)')
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, width, height)
+}
+
+function drawReflection(ctx: CanvasRenderingContext2D, view: FlaskView) {
+  const liquidHeight = heightAtVolumeMm(view.table, view.volumeUl)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, view.tableY, 4000, 2000)
+  ctx.clip()
+  ctx.translate(0, view.tableY)
+  ctx.scale(1, -0.22)
+  ctx.translate(0, -view.tableY)
+  ctx.globalAlpha = 0.12
+
+  ctx.beginPath()
+  outerGlassSubpath(ctx, view)
+  ctx.fillStyle = 'rgba(110, 140, 165, 0.55)'
+  ctx.fill()
+
+  if (liquidHeight > 0) {
+    ctx.beginPath()
+    innerGlassSubpath(ctx, view)
+    ctx.clip()
+    ctx.fillStyle = hexToRgba(view.colorHex, 0.65)
+    ctx.fillRect(
+      view.x - outerHalfBase(view),
+      view.tableY - liquidHeight * view.scale,
+      outerHalfBase(view) * 2,
+      liquidHeight * view.scale,
+    )
+  }
+  ctx.restore()
 }
 
 function drawShadow(ctx: CanvasRenderingContext2D, view: FlaskView) {
-  const halfBase = (view.outer.baseDiameterMm / 2) * view.scale
+  const halfBase = outerHalfBase(view)
   ctx.save()
-  ctx.fillStyle = 'rgba(16, 24, 40, 0.08)'
+  ctx.fillStyle = 'rgba(20, 30, 45, 0.14)'
   ctx.beginPath()
-  ctx.ellipse(view.x + 8, view.tableY + 10, halfBase * 0.96, halfBase * 0.2, 0, 0, Math.PI * 2)
+  ctx.ellipse(view.x + 14, view.tableY + 16, halfBase * 1.02, halfBase * 0.22, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = 'rgba(16, 24, 40, 0.06)'
+
+  ctx.fillStyle = 'rgba(20, 30, 45, 0.12)'
   ctx.beginPath()
-  ctx.ellipse(view.x + 4, view.tableY + 4, halfBase * 0.78, halfBase * 0.14, 0, 0, Math.PI * 2)
+  ctx.ellipse(view.x + 4, view.tableY + 6, halfBase * 0.92, halfBase * 0.16, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = hexToRgba(view.colorHex, 0.12)
+  ctx.beginPath()
+  ctx.ellipse(view.x, view.tableY + 24, halfBase * 0.9, halfBase * 0.1, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 }
 
-function drawGlass(ctx: CanvasRenderingContext2D, view: FlaskView) {
-  const halfBase = (view.outer.baseDiameterMm / 2) * view.scale
+function drawGlassWall(ctx: CanvasRenderingContext2D, view: FlaskView) {
   ctx.save()
-  glassPath(ctx, view)
-  const glass = ctx.createLinearGradient(view.x - halfBase, 0, view.x + halfBase, 0)
-  glass.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
-  glass.addColorStop(0.18, 'rgba(207, 230, 242, 0.18)')
-  glass.addColorStop(0.5, 'rgba(255, 255, 255, 0.06)')
-  glass.addColorStop(0.82, 'rgba(207, 230, 242, 0.16)')
-  glass.addColorStop(1, 'rgba(255, 255, 255, 0.45)')
-  ctx.fillStyle = glass
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(38, 66, 86, 0.55)'
-  ctx.lineWidth = 1.8
-  ctx.stroke()
-
   ctx.beginPath()
-  ctx.ellipse(view.x, view.tableY, halfBase * 0.9, halfBase * 0.13, 0, 0, Math.PI, false)
-  ctx.strokeStyle = 'rgba(45, 70, 90, 0.18)'
+  outerGlassSubpath(ctx, view)
+  innerGlassSubpath(ctx, view)
+  ctx.fillStyle = 'rgba(205, 226, 240, 0.38)'
+  ctx.fill('evenodd')
+  ctx.restore()
+
+  ctx.save()
+  ctx.beginPath()
+  outerGlassSubpath(ctx, view)
+  ctx.strokeStyle = 'rgba(28, 52, 72, 0.65)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.save()
+  ctx.beginPath()
+  innerGlassSubpath(ctx, view)
+  ctx.strokeStyle = 'rgba(70, 100, 125, 0.28)'
   ctx.lineWidth = 1
   ctx.stroke()
+  ctx.restore()
+
+  ctx.save()
+  ctx.beginPath()
+  innerGlassSubpath(ctx, view)
+  ctx.clip()
+  const back = ctx.createLinearGradient(0, innerTopY(view), 0, view.tableY)
+  back.addColorStop(0, 'rgba(225, 240, 250, 0.25)')
+  back.addColorStop(0.5, 'rgba(200, 222, 238, 0.10)')
+  back.addColorStop(1, 'rgba(180, 205, 222, 0.06)')
+  ctx.fillStyle = back
+  ctx.fillRect(
+    view.x - outerHalfBase(view) - 10,
+    innerTopY(view),
+    outerHalfBase(view) * 2 + 20,
+    view.tableY - innerTopY(view),
+  )
   ctx.restore()
 }
 
@@ -165,29 +306,63 @@ function drawLiquid(ctx: CanvasRenderingContext2D, view: FlaskView) {
   const liquidHeight = heightAtVolumeMm(view.table, view.volumeUl)
   if (liquidHeight <= 0.5) return
 
-  const halfBase = (view.outer.baseDiameterMm / 2) * view.scale
+  const halfBase = outerHalfBase(view)
   const topY = view.tableY - liquidHeight * view.scale
   const halfLiquid = (diameterAtHeightMm(view.segments, liquidHeight) / 2) * view.scale
 
   ctx.save()
-  glassPath(ctx, view)
+  ctx.beginPath()
+  innerGlassSubpath(ctx, view)
   ctx.clip()
   ctx.translate(view.x, view.tableY)
   ctx.rotate(view.sloshRad)
   ctx.translate(-view.x, -view.tableY)
 
   const liquid = ctx.createLinearGradient(0, topY, 0, view.tableY)
-  liquid.addColorStop(0, view.colorHex)
-  liquid.addColorStop(1, shadeHex(view.colorHex, -24))
+  liquid.addColorStop(0, shadeHex(view.colorHex, 14))
+  liquid.addColorStop(0.4, view.colorHex)
+  liquid.addColorStop(1, shadeHex(view.colorHex, -38))
   ctx.fillStyle = liquid
-  ctx.fillRect(view.x - halfBase - 12, topY, halfBase * 2 + 24, view.tableY - topY + 4)
+  ctx.fillRect(view.x - halfBase - 20, topY, halfBase * 2 + 40, view.tableY - topY + 10)
+
+  const crossLight = ctx.createLinearGradient(view.x - halfLiquid, 0, view.x + halfLiquid, 0)
+  crossLight.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
+  crossLight.addColorStop(0.35, 'rgba(255, 255, 255, 0.02)')
+  crossLight.addColorStop(0.8, 'rgba(0, 0, 0, 0.03)')
+  crossLight.addColorStop(1, 'rgba(0, 0, 0, 0.10)')
+  ctx.fillStyle = crossLight
+  ctx.fillRect(view.x - halfBase, topY, halfBase * 2, view.tableY - topY)
+
+  const bottomShadow = ctx.createLinearGradient(0, view.tableY - 46 * view.scale, 0, view.tableY)
+  bottomShadow.addColorStop(0, 'rgba(0, 0, 0, 0)')
+  bottomShadow.addColorStop(1, 'rgba(0, 0, 0, 0.12)')
+  ctx.fillStyle = bottomShadow
+  ctx.fillRect(view.x - halfBase, view.tableY - 46 * view.scale, halfBase * 2, 46 * view.scale)
 
   ctx.beginPath()
-  ctx.ellipse(view.x, topY, halfLiquid, halfLiquid * 0.34, 0, 0, Math.PI * 2)
-  ctx.fillStyle = shadeHex(view.colorHex, 18)
+  ctx.ellipse(view.x, topY, halfLiquid, halfLiquid * 0.15, 0, 0, Math.PI * 2)
+  const surface = ctx.createLinearGradient(0, topY - halfLiquid * 0.15, 0, topY + halfLiquid * 0.15)
+  surface.addColorStop(0, shadeHex(view.colorHex, 32))
+  surface.addColorStop(0.55, shadeHex(view.colorHex, 10))
+  surface.addColorStop(1, shadeHex(view.colorHex, -4))
+  ctx.fillStyle = surface
   ctx.fill()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
+
+  ctx.beginPath()
+  ctx.ellipse(view.x, topY + 2, halfLiquid * 0.96, halfLiquid * 0.12, 0, 0, Math.PI)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.045)'
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.ellipse(view.x, topY, halfLiquid * 0.98, halfLiquid * 0.14, 0, Math.PI + 0.12, Math.PI * 2 - 0.12)
+  ctx.strokeStyle = 'rgba(40, 55, 70, 0.10)'
   ctx.lineWidth = 1
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.ellipse(view.x, topY, halfLiquid * 0.94, halfLiquid * 0.14, 0, 0.15, Math.PI - 0.15)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)'
+  ctx.lineWidth = 1.6
   ctx.stroke()
 
   if (view.shaking) {
@@ -199,83 +374,98 @@ function drawLiquid(ctx: CanvasRenderingContext2D, view: FlaskView) {
       const radius = 1.5 + (index % 3)
       ctx.beginPath()
       ctx.arc(bubbleX, bubbleY, radius, 0, Math.PI * 2)
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.18 + 0.18 * (1 - phase)})`
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.22 + 0.18 * (1 - phase)})`
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(bubbleX - radius * 0.3, bubbleY - radius * 0.3, radius * 0.3, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
       ctx.fill()
     }
   }
   ctx.restore()
 }
 
-function drawHighlights(ctx: CanvasRenderingContext2D, view: FlaskView) {
-  const height = view.outer.heightMm * view.scale
-  const halfBase = (view.outer.baseDiameterMm / 2) * view.scale
-  const halfNeck = (view.outer.neckDiameterMm / 2) * view.scale
-  const topY = view.tableY - height
-  const shoulderY = view.tableY - height * 0.78
-
+function drawFrontGlass(ctx: CanvasRenderingContext2D, view: FlaskView) {
+  const halfBase = outerHalfBase(view)
+  const topY = innerTopY(view)
   ctx.save()
-  glassPath(ctx, view)
+  ctx.beginPath()
+  innerGlassSubpath(ctx, view)
   ctx.clip()
 
-  const highlight = ctx.createLinearGradient(
-    view.x - halfBase * 0.78,
-    0,
-    view.x - halfBase * 0.32,
-    0,
-  )
+  const front = ctx.createLinearGradient(view.x - halfBase, 0, view.x + halfBase, 0)
+  front.addColorStop(0, 'rgba(255, 255, 255, 0.34)')
+  front.addColorStop(0.16, 'rgba(255, 255, 255, 0.05)')
+  front.addColorStop(0.55, 'rgba(255, 255, 255, 0)')
+  front.addColorStop(0.86, 'rgba(255, 255, 255, 0.09)')
+  front.addColorStop(1, 'rgba(255, 255, 255, 0.26)')
+  ctx.fillStyle = front
+  ctx.fillRect(view.x - halfBase, topY, halfBase * 2, view.tableY - topY)
+
+  const highlight = ctx.createLinearGradient(view.x - halfBase * 0.78, 0, view.x - halfBase * 0.34, 0)
   highlight.addColorStop(0, 'rgba(255, 255, 255, 0)')
-  highlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)')
+  highlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.55)')
   highlight.addColorStop(1, 'rgba(255, 255, 255, 0)')
   ctx.fillStyle = highlight
   ctx.fillRect(view.x - halfBase * 0.82, topY, halfBase * 0.55, view.tableY - topY)
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(view.x + halfBase * 0.72, shoulderY)
-  ctx.lineTo(view.x + halfBase * 0.8, view.tableY - 10)
-  ctx.stroke()
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.moveTo(view.x - halfNeck * 0.7, topY + 4)
-  ctx.lineTo(view.x - halfNeck * 0.7, shoulderY)
-  ctx.stroke()
+  const rightShadow = ctx.createLinearGradient(view.x + halfBase * 0.55, 0, view.x + halfBase, 0)
+  rightShadow.addColorStop(0, 'rgba(20, 40, 60, 0)')
+  rightShadow.addColorStop(1, 'rgba(20, 40, 60, 0.07)')
+  ctx.fillStyle = rightShadow
+  ctx.fillRect(view.x + halfBase * 0.55, topY, halfBase * 0.45, view.tableY - topY)
   ctx.restore()
 }
 
 function drawRimAndSeal(ctx: CanvasRenderingContext2D, view: FlaskView) {
-  const height = view.outer.heightMm * view.scale
-  const halfNeck = (view.outer.neckDiameterMm / 2) * view.scale
-  const topY = view.tableY - height
+  const top = outerTopY(view)
+  const halfNeck = outerHalfNeck(view)
+  const mouthHalf = innerHalfTop(view)
 
   ctx.save()
   ctx.beginPath()
-  ctx.ellipse(view.x, topY, halfNeck, halfNeck * 0.35, 0, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(240, 248, 252, 0.9)'
+  ctx.ellipse(view.x, top, mouthHalf, mouthHalf * 0.30, 0, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(45, 65, 85, 0.14)'
   ctx.fill()
-  ctx.strokeStyle = 'rgba(45, 70, 90, 0.5)'
-  ctx.lineWidth = 1.5
+  ctx.strokeStyle = 'rgba(30, 55, 75, 0.42)'
+  ctx.lineWidth = 1.2
   ctx.stroke()
 
   ctx.beginPath()
-  ctx.ellipse(view.x, topY, halfNeck * 0.78, halfNeck * 0.26, 0, 0, Math.PI * 2)
-  ctx.strokeStyle = 'rgba(45, 70, 90, 0.28)'
-  ctx.lineWidth = 1
+  ctx.ellipse(view.x, top, halfNeck, halfNeck * 0.34, 0, 0, Math.PI * 2)
+  ctx.strokeStyle = 'rgba(30, 55, 75, 0.52)'
+  ctx.lineWidth = 2.2
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.ellipse(view.x, top, halfNeck * 0.96, halfNeck * 0.32, 0, 0.1, Math.PI - 0.1)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.60)'
+  ctx.lineWidth = 1.5
   ctx.stroke()
 
   if (view.sealed) {
+    ctx.shadowColor = 'rgba(20, 30, 45, 0.18)'
+    ctx.shadowBlur = 6
+    ctx.shadowOffsetY = 2
     ctx.beginPath()
-    ctx.ellipse(view.x, topY - 2, halfNeck * 1.12, halfNeck * 0.42, 0, 0, Math.PI * 2)
-    ctx.fillStyle = '#E8F1F7'
+    ctx.ellipse(view.x, top - 3, halfNeck * 1.12, halfNeck * 0.40, 0, 0, Math.PI * 2)
+    ctx.fillStyle = '#E6F0F8'
     ctx.fill()
-    ctx.strokeStyle = 'rgba(45, 70, 90, 0.45)'
+    ctx.shadowColor = 'transparent'
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetY = 0
+    ctx.strokeStyle = 'rgba(30, 55, 75, 0.45)'
     ctx.lineWidth = 1.2
     ctx.stroke()
+
+    ctx.beginPath()
+    ctx.ellipse(view.x, top - 4, halfNeck * 0.85, halfNeck * 0.29, 0, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
+    ctx.fill()
+
     for (let index = -1; index <= 1; index += 1) {
       ctx.beginPath()
-      ctx.arc(view.x + index * halfNeck * 0.45, topY - 2, 2, 0, Math.PI * 2)
+      ctx.arc(view.x + index * halfNeck * 0.45, top - 4, 2, 0, Math.PI * 2)
       ctx.fillStyle = 'rgba(47, 111, 237, 0.35)'
       ctx.fill()
     }
@@ -285,26 +475,36 @@ function drawRimAndSeal(ctx: CanvasRenderingContext2D, view: FlaskView) {
 
 function drawLabel(ctx: CanvasRenderingContext2D, view: FlaskView) {
   if (!view.label) return
-  const height = view.outer.heightMm * view.scale
-  const halfBase = (view.outer.baseDiameterMm / 2) * view.scale
-  const labelWidth = Math.min(halfBase * 1.5, 112)
-  const labelHeight = 22
-  const centerY = view.tableY - height * 0.5
+  const height = outerHeight(view)
+  const halfBase = outerHalfBase(view)
+  const labelWidth = Math.min(halfBase * 1.55, 118)
+  const labelHeight = 34
+  const centerY = view.tableY - height * 0.52
 
   ctx.save()
   ctx.translate(view.x, centerY)
   ctx.rotate(-0.025)
-  roundedRect(ctx, -labelWidth / 2, -labelHeight / 2, labelWidth, labelHeight, 4)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)'
+  ctx.shadowColor = 'rgba(20, 30, 45, 0.14)'
+  ctx.shadowBlur = 4
+  ctx.shadowOffsetY = 2
+  roundedRect(ctx, -labelWidth / 2, -labelHeight / 2, labelWidth, labelHeight, 5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
   ctx.fill()
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
   ctx.strokeStyle = 'rgba(205, 213, 223, 0.9)'
   ctx.lineWidth = 1
   ctx.stroke()
+
   ctx.fillStyle = '#1E2632'
   ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(view.label, 0, 0, labelWidth - 8)
+  ctx.fillText(view.label, 0, -6, labelWidth - 8)
+  ctx.fillStyle = '#6C7889'
+  ctx.font = '9px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
+  ctx.fillText(formatVolume(view.volumeUl), 0, 9, labelWidth - 8)
   ctx.restore()
 }
 
@@ -312,10 +512,10 @@ function drawGraduations(ctx: CanvasRenderingContext2D, view: FlaskView) {
   if (!view.graduationsMl?.length) return
   ctx.save()
   ctx.font = '9px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
-  ctx.fillStyle = 'rgba(60, 80, 100, 0.55)'
+  ctx.fillStyle = 'rgba(45, 70, 90, 0.65)'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.strokeStyle = 'rgba(60, 80, 100, 0.3)'
+  ctx.strokeStyle = 'rgba(45, 70, 90, 0.32)'
   ctx.lineWidth = 1
 
   for (const graduationMl of view.graduationsMl) {
@@ -336,10 +536,11 @@ function drawGraduations(ctx: CanvasRenderingContext2D, view: FlaskView) {
 }
 
 export function drawFlask(ctx: CanvasRenderingContext2D, view: FlaskView) {
+  drawReflection(ctx, view)
   drawShadow(ctx, view)
-  drawGlass(ctx, view)
+  drawGlassWall(ctx, view)
   drawLiquid(ctx, view)
-  drawHighlights(ctx, view)
+  drawFrontGlass(ctx, view)
   drawRimAndSeal(ctx, view)
   drawGraduations(ctx, view)
   drawLabel(ctx, view)
@@ -360,14 +561,14 @@ export function drawScene(ctx: CanvasRenderingContext2D, options: SceneOptions) 
     const cardWidth = options.width * 0.27
     const cardHeight = options.height * 0.46
     roundedRect(ctx, cardX, cardY, cardWidth, cardHeight, 16)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
     ctx.fill()
-    ctx.strokeStyle = 'rgba(205, 213, 223, 0.7)'
+    ctx.strokeStyle = 'rgba(180, 195, 210, 0.8)'
     ctx.lineWidth = 1
     ctx.stroke()
 
     ctx.save()
-    ctx.fillStyle = '#6C7889'
+    ctx.fillStyle = '#5F6C7D'
     ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
@@ -377,7 +578,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, options: SceneOptions) 
     drawFlask(ctx, options.compare.small)
     drawFlask(ctx, options.compare.large)
     ctx.save()
-    ctx.fillStyle = '#6C7889'
+    ctx.fillStyle = '#5F6C7D'
     ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText('125 mL', options.compare.small.x, options.compare.small.tableY + 30)
@@ -388,9 +589,13 @@ export function drawScene(ctx: CanvasRenderingContext2D, options: SceneOptions) 
   drawFlask(ctx, options.main)
 
   ctx.save()
-  ctx.fillStyle = '#6C7889'
+  ctx.fillStyle = '#5F6C7D'
   ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText('细节视图 · 250 mL · 2.0 px/mm', options.main.x, options.main.tableY + 36)
+  ctx.fillText(
+    `细节视图 · ${formatVolume(options.main.volumeUl)} / ${formatVolume(options.main.capacityUl)} · 2.0 px/mm`,
+    options.main.x,
+    options.main.tableY + 38,
+  )
   ctx.restore()
 }

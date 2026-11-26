@@ -20,6 +20,7 @@ interface FlaskGeometry {
   table: VolumeTable
   capacityUl: number
   errorRatio: number
+  wallThicknessMm: number
   outer: { heightMm: number; baseDiameterMm: number; neckDiameterMm: number }
   graduationsMl: number[]
 }
@@ -29,10 +30,11 @@ function buildFlask(id: string): FlaskGeometry {
   if (!flask) throw new Error(`缺少容器 ${id}`)
   const calibration = buildCalibratedTable(flask.geometry.segments, flask.capacityUl)
   return {
-    segments: calibration.segments,
+    segments: flask.geometry.segments,
     table: calibration.table,
     capacityUl: flask.capacityUl,
     errorRatio: calibration.errorRatio,
+    wallThicknessMm: flask.geometry.wallThicknessMm,
     outer: flask.geometry.outer ?? {
       heightMm: flask.geometry.mouth.heightMm,
       baseDiameterMm: flask.geometry.mouth.outerDiameterMm,
@@ -137,6 +139,7 @@ function makeView(
     capacityUl: geometry.capacityUl,
     volumeUl,
     colorHex,
+    wallThicknessMm: geometry.wallThicknessMm,
     sloshRad: options.sloshRad ?? 0,
     shaking: options.shaking ?? false,
     sealed: options.sealed ?? false,
