@@ -131,24 +131,31 @@
 
 ## 8. Handoff（一页，供第 5 步 brief 使用）
 
-**已完成（第 4 步，tag `step4-visual`）**
+**① 完成项（第 4 步，tag `step4-visual`）**
 
 - 浅色主题全量落地（色板 token 见 `visual-style.md` §3，`styles.css` 为准）；2.5D 层序/统一光照/选中悬停按 `visual-style.md` §2/§4 重构（`render.ts` + `onLayer` 可断言）。
 - 容器几何库：`domain/dimensions.ts`（真实 mm 尺寸 + `SCALE=0.75`）、`canvas/geometry.ts`（mm→px、体积→液面分段查表、`itemSizePx` 绘制与命中同源）。6 种摇瓶真实比例，125:5000 = 1:2.2308。
 - 液体表现：液面椭圆 0.6、弯月面、无色四件套、±2.6° 晃动+2 s 阻尼、气泡 2–6 px、沉淀绘制。
-- 设备外观：摇床浅色+面板读数+状态灯呼吸+平台往复；离心机/培养箱/超净台/显微镜浅色化。摇床框 190×**208** = 上部 160 px 槽位区（2×2）+ 底部 48 px 独立主机条（状态灯/面板），前排瓶子不遮挡主机（`layout.ts` 的 `SLOT_AREA` 控制槽位区高度，第 5 步改设备尺寸时一并处理）。台面为**一整块**（外壳 #DDE4EB 内嵌台面 #C9D2DC，不分顶板/前脸两层）；静态槽位虚线画在设备之后、容器之前，瓶子可自然盖住虚线（摆放重叠）。
+- 设备外观：摇床浅色+面板读数+状态灯呼吸+平台往复；离心机/培养箱/超净台/显微镜浅色化。摇床框 190×**208** = 上部 160 px 槽位区（2×2）+ 底部 48 px 独立主机条（状态灯/面板），前排瓶子不遮挡主机（`layout.ts` 的 `SLOT_AREA` 控制槽位区高度）。台面为**一整块**（外壳 #DDE4EB 内嵌台面 #C9D2DC，不分顶板/前脸两层）；静态槽位虚线画在设备之后、容器之前，瓶子可自然盖住虚线（摆放重叠）。
 - 封口/标签：立体透气盖（spike 结构 + 0.6 投影）；封口时标签自动上移不遮挡。
-- 表现库：`canvas/effects.ts` 11 种表现状态机 + `validateEffect`（与 data-formats §3.4 同构），绘制端已接入；**引擎接线留第 6 步**。
-- 基线 V-01～V-10 在 `docs/design/baselines/`（1600×900）；性能 avg 1.09 ms / p95 1.50 ms。
-- 测试：typecheck 0 错、单元 186、e2e 35、build 过。
+- 表现库：`canvas/effects.ts` 11 种表现状态机 + `validateEffect`（与 data-formats §3.4 同构），绘制端已接入。
+- 基线 V-01～V-10 在 `docs/design/baselines/`（1600×900）。
 
-**第 5 步要接的**
+**② 测试结果**
+
+typecheck 0 错误；单元 28 文件 186 条全过；e2e 35 条全过；`npm run build` 通过。性能 TC-PERF-001（50 实例 + 运行摇床）：avg 1.09 ms、p95 1.50 ms、max 6.00 ms（预算 16 ms）。详见第 3 节。
+
+**③ 未完成项（移交第 5 步，详见第 5 节已知限制）**
 
 1. **内容包 JSON 化时落地两件硬数据**：① 真实容器几何 segments（替换 `transitionalPack.ts` 的圆柱近似，画布 `canvas/geometry.ts` 改为读内容包）；② 设备真实尺寸（摇床 540×720×525 mm、槽位 230 mm，数据在 `equipment-dimensions.md` §3，改 `EQUIPMENT_BOX` + `drawShaker` + 同步 e2e 槽位坐标与 `layout.test.ts` 断言）。
 2. **4 种新摇瓶（flask-125/1000/3000/5000）现硬编码在 `src/data/items.ts`**，迁到内容包 JSON。
 3. 旧面板 `legacy-panel` 加液路径替换为正式面板转移（spec 3.4 第 5 步项）。
-4. 试剂编辑器（名称/颜色/瓶装量）与器材库界面；方案与内容包导入导出。
-5. 改渲染后重拍受影响的基线并在报告写明原因（比对规则 `visual-style.md` §8）。
-6. `__labTest` 的 `addLiquid/toggleSeal/label/loadDevice/...` 钩子可直接复用于第 5、6 步的搭景测试（仅 DEV 注册）。
+4. 规则引擎接线（匹配→写表现→时间线标注）与 TC-RULE-006～010 完整触发测试 = **第 6 步**。
+5. 录制字幕/停留时间 = 第 7 步。
+6. 改渲染后重拍受影响的基线并在报告写明原因（比对规则 `visual-style.md` §8）。
+
+**④ 下一步**
+
+按 `docs/plan/coding-runbook.md` **窗口 5** 进入第 5 步「内容与配置」：内容包 JSON 化、试剂编辑器（名称/颜色/瓶装量）、器材库界面、方案与内容包导入导出；出口 =「新增一种试剂和一种摇瓶规格只改配置」。`__labTest` 的 `addLiquid/toggleSeal/label/loadDevice/...` 钩子可复用于第 5、6 步搭景测试（仅 DEV 注册）。
 
 **不要重复读**：spec 全文、`data-formats.md`、`test-cases.md`、`implementation-plan.md`、`coding-runbook.md`、step-1/2/3 报告。按 `spec-index.md` 锚点按需读；第 5 步重点锚点：6.5 配置与扩展、7.3 数据结构、4.4 E1（US-03/07）。
