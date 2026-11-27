@@ -84,6 +84,9 @@
 - [ ] commit，信息带 `step4`
 - [ ] tag `step4-visual`
 - [ ] 报告末尾写一页 handoff（供第 5 步 brief 使用）
+- [ ] **按 `TEMPLATE.md` 生成 `docs/plan/briefs/step-5.md`**（用本步 handoff + `spec-index.md` 行号，禁止整份读 spec）
+
+> ⚠️ 本项是 2026-11-27 回填：第 4 步执行时本清单缺此项，故未生成 `step-5.md`。`step-5.md` 已另行补生成。**从第 5 起，每步交付物都含这一项**（见 0.1 固定检查第 6 项）。
 
 ## 8. 风险与提示
 

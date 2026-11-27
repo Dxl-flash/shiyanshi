@@ -55,6 +55,7 @@
 - [ ] commit（信息带 `step<N>`）
 - [ ] tag `<目标 tag>`
 - [ ] 一页 handoff（写进报告末尾）
+- [ ] **按本模板生成 `step-<N+1>.md`**（用本步 handoff + `spec-index.md` 行号；禁止整份读 spec）
 
 ## 7. 风险与提示
 
