@@ -47,6 +47,9 @@
 |---|---|---|
 | `docs/plan/implementation-plan.md` | 第 0–7 步的任务拆解、依赖、验收、测试对应、完成定义 | 每次开工前看当前任务；每步结束对验收 |
 | `docs/plan/coding-runbook.md` | **给项目所有者的分窗口操作手册**：每个窗口对助手说什么、检查什么、tag 是什么 | 每次开新对话前；不知道下一步做什么时 |
+| `docs/plan/briefs/step-<N>.md` | **新窗口唯一必读**：本步出口、必读章节、测试 ID、文件边界、handoff | 每个新窗口；2 页，约 1–2 万 token |
+| `docs/plan/briefs/TEMPLATE.md` | 写下一步 brief 的模板 | 上一步结束时，由助手生成下一步 brief |
+| `docs/plan/spec-index.md` | spec 章节行号导航（Grep 锚点） | 按需读 spec 片段时；**禁止整份读 spec** |
 
 ### 测试
 
@@ -71,12 +74,18 @@
 |---|---|---|
 | `docs/rules/rules-guide.md` | 面向编写者的《反应规则编写指南》：格式、表现库、示例、常见错误 | 您写规则时；第 6 步验收 US-54 |
 
-## 三、新助手阅读顺序
+## 三、新助手阅读顺序（省 token 版，2026-11-27 起）
 
-1. spec 的 0.1（交接说明）→ 第 1 节（答复）→ 3.4（实现顺序）→ 第 6 节（业务设计）→ 第 7 节（编码思路）。
-2. 本文索引。
-3. 当前阶段的文档：第 1 步看 `equipment-dimensions.md`、`visual-style.md`、`data-formats.md`；第 2 步看 `test-cases.md` Part C；第 3 步看 `implementation-plan.md` 第 3 步与原型。
+> **默认只读 2 份**：`docs/plan/briefs/step-<N>.md` + `docs/plan/spec-index.md`。
+> 需要细节时按 `spec-index.md` 的 Grep 锚点定位，读 100–200 行。
+> **禁止整份读** `lab-simulator-spec.md`（1400+ 行）、`data-formats.md`、`test-cases.md`、`implementation-plan.md`、`coding-runbook.md`。
+
+1. 读 `docs/plan/briefs/step-<N>.md`（出口条件、必读章节、测试 ID、文件边界、handoff）。
+2. 读 `docs/plan/spec-index.md`（1 页导航）。
+3. 按 brief 列的章节，用 Grep 定位 → Read 局部。
 4. 改代码前：**先改 spec → 再改下位文档 → 再写测试 → 最后写实现**。
+
+完整规则见 `docs/plan/coding-runbook.md` 的 1.2、1.2.1。
 
 ## 四、维护规则
 
