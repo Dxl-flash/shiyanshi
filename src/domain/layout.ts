@@ -18,13 +18,22 @@ export interface Box {
 }
 
 const EQUIPMENT_BOX: Record<string, { w: number; h: number }> = {
-  // 摇床加高（S4-08）：2×2 槽位行距容纳 125 mL 瓶（85 px）不重叠；
+  // 摇床（S4-08 修订）：上部 160 px 为 2×2 槽位区（行距容纳 125 mL 瓶不重叠），
+  // 底部另留 48 px 主机条（状态灯 + 面板读数），前排瓶子不再遮挡主机显示。
   // 宽度仍与 e2e 槽位坐标耦合，真实外形（540×720 mm）留待第 5 步内容包化。
-  shaker: { w: 190, h: 160 },
+  shaker: { w: 190, h: 208 },
   centrifuge: { w: 150, h: 100 },
   incubator: { w: 146, h: 148 },
   hood: { w: 168, h: 116 },
   microscope: { w: 96, h: 112 },
+}
+
+/**
+ * 槽位区高度：设备框较高时（如摇床含底部主机条），槽位只在上部区域内排布。
+ * 未列出的设备 = 整个框都是槽位区。
+ */
+const SLOT_AREA: Record<string, number> = {
+  shaker: 160,
 }
 
 const CONTAINER_SIZE: Record<string, { w: number; h: number }> = {
@@ -54,13 +63,15 @@ export interface SlotLayout {
 /** 设备内部槽位的屏幕矩形；按槽位数量自动排成 1、2 或 2×2 网格。 */
 export function slotLayouts(device: Positioned, def: EquipmentDef): SlotLayout[] {
   const box = equipmentBox(def)
+  // 槽位只在槽位区内排布（摇床底部 48 px 主机条不参与，S4-08 修订）
+  const areaH = SLOT_AREA[def.visual] ?? box.h
   const count = Math.max(1, def.slots.length)
   const cols = count === 1 ? 1 : 2
   const rows = Math.ceil(count / cols)
   const pad = 8
   const gap = 6
   const cellW = (box.w - pad * 2 - gap * (cols - 1)) / cols
-  const cellH = (box.h - pad * 2 - gap * (rows - 1)) / rows
+  const cellH = (areaH - pad * 2 - gap * (rows - 1)) / rows
   return def.slots.map((slot, index) => {
     const col = index % cols
     const row = Math.floor(index / cols)

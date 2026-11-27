@@ -104,7 +104,7 @@ export function itemSizePx(itemId: string): SizePx {
     case 'tipbox':
       return { w: 68, h: 44 }
     case 'shaker':
-      return { w: 190, h: 160 }
+      return { w: 190, h: 208 }
     case 'centrifuge':
       return { w: 150, h: 100 }
     case 'incubator':

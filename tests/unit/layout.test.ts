@@ -6,7 +6,7 @@ const shaker = index.equipment.get('shaker')!
 const flask = index.containers.get('flask-250')!
 
 describe('设备槽位布局（TC-INT-005～007）', () => {
-  it('摇床 4 个槽位都在设备范围内且互不重叠', () => {
+  it('摇床 4 个槽位都在槽位区内且互不重叠（不侵入底部主机条）', () => {
     const device = { x: 100, y: 80 }
     const layouts = slotLayouts(device, shaker)
     expect(layouts).toHaveLength(4)
@@ -14,7 +14,9 @@ describe('设备槽位布局（TC-INT-005～007）', () => {
       expect(rect.x).toBeGreaterThanOrEqual(device.x)
       expect(rect.y).toBeGreaterThanOrEqual(device.y)
       expect(rect.x + rect.w).toBeLessThanOrEqual(device.x + 190)
+      // 槽位区 = 上部 160 px；底部 48 px 主机条（状态灯/面板）不被槽位侵入
       expect(rect.y + rect.h).toBeLessThanOrEqual(device.y + 160)
+      expect(rect.y + rect.h).toBeLessThanOrEqual(device.y + 208)
     }
     for (let i = 0; i < layouts.length; i += 1) {
       for (let j = i + 1; j < layouts.length; j += 1) {

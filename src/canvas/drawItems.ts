@@ -712,15 +712,21 @@ function drawWellplate({ ctx, x, y, instance, lift = false }: DrawArgs) {
 }
 
 /** 恒温摇床（S4-05）：浅色外壳 + 深色面板 + 状态灯呼吸 + 平台往复（visual-style §5/§6）。 */
+/**
+ * 恒温摇床（S4-08 修订）：上部台面 + 2×2 槽位区（160 px），底部独立主机条（48 px）。
+ * 主机条画在槽位区之下，前排瓶子最高只到槽位区底沿，不再遮挡状态灯与面板读数。
+ */
 function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: DrawArgs) {
   const { w, h } = itemSizePx(instance.itemId)
+  const slotAreaH = 160 // 与 layout.ts SLOT_AREA 一致
+  const hostY = y + slotAreaH // 主机条上沿
   const rpm = instance.params.rpm ?? 180
   const temp = instance.params.temp ?? 37
   const active = runningDevice && rpm > 0
   ctx.save()
   applyShadow(ctx, lift ? 1 : 0)
-  // 机身（前脸）：哑光浅灰
-  ctx.fillStyle = '#E8EDF2'; roundedRect(ctx, x, y + h * 0.5, w, h * 0.5, 8); ctx.fill()
+  // 机身（槽位区前脸）：哑光浅灰
+  ctx.fillStyle = '#E8EDF2'; roundedRect(ctx, x, y + 76, w, slotAreaH - 76, 8); ctx.fill()
   clearShadow(ctx)
   // 顶板（后排放瓶的台面）：随平台往复滑动
   ctx.save()
@@ -729,24 +735,38 @@ function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: 
     const period = 420 * (180 / Math.max(30, rpm))
     ctx.translate(Math.sin((time / period) * Math.PI * 2) * 5, 0)
   }
-  ctx.fillStyle = '#C9D2DC'; roundedRect(ctx, x + 6, y + 4, w - 12, h * 0.5 - 2, 6); ctx.fill()
+  ctx.fillStyle = '#C9D2DC'; roundedRect(ctx, x + 6, y + 4, w - 12, 70, 6); ctx.fill()
   ctx.fillStyle = 'rgba(255,255,255,0.55)'; roundedRect(ctx, x + 14, y + 10, w - 28, 9, 3); ctx.fill()
-  // 顶板前缘（前后排的分界）
-  ctx.fillStyle = '#B4C0CC'; roundedRect(ctx, x + 6, y + h * 0.5 - 8, w - 12, 8, 3); ctx.fill()
+  // 顶板前缘（后排与前排的分界）
+  ctx.fillStyle = '#B4C0CC'; roundedRect(ctx, x + 6, y + 70, w - 12, 8, 3); ctx.fill()
   ctx.restore()
-  // 面板：深色底 + 读数（visual-style §5），放机身右下
-  ctx.fillStyle = '#1E2632'; roundedRect(ctx, x + w - 86, y + h - 48, 70, 34, 4); ctx.fill()
-  ctx.fillStyle = '#8AE6BC'; ctx.font = '12px ui-monospace, monospace'; ctx.textAlign = 'left'
-  ctx.fillText(`${rpm} rpm`, x + w - 80, y + h - 30)
-  ctx.fillStyle = '#F5C77E'; ctx.font = '10px ui-monospace, monospace'
-  ctx.fillText(`${temp}℃`, x + w - 80, y + h - 17)
-  // 状态灯：运行中呼吸 1.2 s（visual-style §6）；状态不只靠颜色，配文字
+
+  // —— 底部主机条（y+160 .. y+208）：状态灯 + 面板读数并排，任何瓶子都盖不到 ——
+  ctx.fillStyle = '#D5DCE4'
+  roundedRect(ctx, x, hostY, w, h - slotAreaH, 8)
+  ctx.fill()
+  ctx.strokeStyle = '#CDD5DF'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(x + 6, hostY + 0.5)
+  ctx.lineTo(x + w - 6, hostY + 0.5)
+  ctx.stroke()
+  // 状态灯（左）：运行中呼吸 1.2 s（visual-style §6）；状态不只靠颜色，配文字
   const breathe = active ? 0.55 + 0.45 * Math.sin((time / 1200) * Math.PI * 2) : 0.35
   ctx.fillStyle = active ? `rgba(30, 156, 107, ${breathe})` : 'rgba(108, 120, 137, 0.4)'
-  ctx.beginPath(); ctx.arc(x + 16, y + h - 34, 4, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(x + 16, hostY + 17, 4, 0, Math.PI * 2); ctx.fill()
   ctx.fillStyle = active ? '#1E9C6B' : '#6C7889'
-  ctx.font = '9px system-ui, sans-serif'; ctx.textAlign = 'left'
-  ctx.fillText(active ? '运行中' : '待机', x + 26, y + h - 30)
+  ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'left'
+  ctx.fillText(active ? '运行中' : '待机', x + 27, hostY + 21)
+  ctx.fillStyle = '#6C7889'
+  ctx.font = '9px system-ui, sans-serif'
+  ctx.fillText(`已设 ${rpm} rpm`, x + 12, hostY + 38)
+  // 面板读数（右）：深色底（visual-style §5）
+  ctx.fillStyle = '#1E2632'; roundedRect(ctx, x + w - 86, hostY + 7, 70, 34, 4); ctx.fill()
+  ctx.fillStyle = '#8AE6BC'; ctx.font = '12px ui-monospace, monospace'; ctx.textAlign = 'left'
+  ctx.fillText(`${rpm} rpm`, x + w - 80, hostY + 21)
+  ctx.fillStyle = '#F5C77E'; ctx.font = '10px ui-monospace, monospace'
+  ctx.fillText(`${temp}℃`, x + w - 80, hostY + 34)
   ctx.restore()
   label(ctx, '恒温摇床', x, y + h + 14, w)
   return { w, h }
