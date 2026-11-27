@@ -219,7 +219,27 @@ export function renderLab(
     return da - db || a.y - b.y
   })
 
-  // 静态槽位轮廓属于设备外观（设备层）；拖拽高亮是交互提示，最后画
+  const drawOne = (instance: typeof sorted[number], x: number, y: number, lift = false) => {
+    const def = ITEM_MAP[instance.itemId]
+    if (!def) return
+    emit(def.category === 'equipment' ? 'equipment' : 'container')
+    drawItem({
+      ctx, instance, x, y, time, lift, onLayer: emit,
+      selected: selectedUid === instance.uid,
+      hovered: hoverUid === instance.uid,
+      runningDevice: isDeviceRunning(state, instance.uid, time),
+    })
+  }
+
+  // ① 设备层：先画设备（台面）
+  for (const instance of sorted) {
+    if (ITEM_MAP[instance.itemId]?.category !== 'equipment') continue
+    if (movePreview?.uid === instance.uid) continue
+    drawOne(instance, instance.x, instance.y)
+  }
+
+  // ② 槽位轮廓：画在台面之上、容器之下——瓶子放上去会自然盖住一部分（S4-08 二次修订）；
+  //    拖拽高亮仍属交互提示层，最后画
   if (index) {
     for (const instance of sorted) {
       if (ITEM_MAP[instance.itemId]?.category !== 'equipment') continue
@@ -240,19 +260,9 @@ export function renderLab(
     }
   }
 
-  const drawOne = (instance: typeof sorted[number], x: number, y: number, lift = false) => {
-    const def = ITEM_MAP[instance.itemId]
-    if (!def) return
-    emit(def.category === 'equipment' ? 'equipment' : 'container')
-    drawItem({
-      ctx, instance, x, y, time, lift, onLayer: emit,
-      selected: selectedUid === instance.uid,
-      hovered: hoverUid === instance.uid,
-      runningDevice: isDeviceRunning(state, instance.uid, time),
-    })
-  }
-
+  // ③ 容器层：瓶子画在台面与槽位轮廓之上（可与轮廓自然重叠）
   for (const instance of sorted) {
+    if (ITEM_MAP[instance.itemId]?.category === 'equipment') continue
     if (movePreview?.uid === instance.uid) continue
     drawOne(instance, instance.x, instance.y)
   }

@@ -713,8 +713,10 @@ function drawWellplate({ ctx, x, y, instance, lift = false }: DrawArgs) {
 
 /** 恒温摇床（S4-05）：浅色外壳 + 深色面板 + 状态灯呼吸 + 平台往复（visual-style §5/§6）。 */
 /**
- * 恒温摇床（S4-08 修订）：上部台面 + 2×2 槽位区（160 px），底部独立主机条（48 px）。
- * 主机条画在槽位区之下，前排瓶子最高只到槽位区底沿，不再遮挡状态灯与面板读数。
+ * 恒温摇床（S4-08 二次修订）：
+ * - 台面是**一整块**（单一颜色嵌在外壳里），不再分「顶板/前脸」两段拼接；
+ * - 底部 48 px 主机条（状态灯 + 面板读数），前排瓶子盖不到；
+ * - 平台往复 = 台面整块左右滑动（露出的窄边是外壳色，不露背景）。
  */
 function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: DrawArgs) {
   const { w, h } = itemSizePx(instance.itemId)
@@ -725,32 +727,29 @@ function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: 
   const active = runningDevice && rpm > 0
   ctx.save()
   applyShadow(ctx, lift ? 1 : 0)
-  // 机身（槽位区前脸）：哑光浅灰
-  ctx.fillStyle = '#E8EDF2'; roundedRect(ctx, x, y + 76, w, slotAreaH - 76, 8); ctx.fill()
+  // 整机外壳（静止）：一整块浅灰，台面与主机条都嵌在其中
+  ctx.fillStyle = '#DDE4EB'
+  roundedRect(ctx, x, y, w, h, 8)
+  ctx.fill()
   clearShadow(ctx)
-  // 顶板（后排放瓶的台面）：随平台往复滑动
+
+  // 台面：一整块（槽位区），随平台往复整体滑动
   ctx.save()
   if (active) {
     // 往复：基准 420 ms 周期、幅度 ±5 px，随转速档位加快（visual-style §6）
     const period = 420 * (180 / Math.max(30, rpm))
     ctx.translate(Math.sin((time / period) * Math.PI * 2) * 5, 0)
   }
-  ctx.fillStyle = '#C9D2DC'; roundedRect(ctx, x + 6, y + 4, w - 12, 70, 6); ctx.fill()
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; roundedRect(ctx, x + 14, y + 10, w - 28, 9, 3); ctx.fill()
-  // 顶板前缘（后排与前排的分界）
-  ctx.fillStyle = '#B4C0CC'; roundedRect(ctx, x + 6, y + 70, w - 12, 8, 3); ctx.fill()
+  ctx.fillStyle = '#C9D2DC'
+  roundedRect(ctx, x + 4, y + 4, w - 8, slotAreaH - 8, 6)
+  ctx.fill()
+  // 台面上一条极淡高光（只加质感，不形成分层）
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'
+  roundedRect(ctx, x + 16, y + 10, w - 32, 7, 3)
+  ctx.fill()
   ctx.restore()
 
-  // —— 底部主机条（y+160 .. y+208）：状态灯 + 面板读数并排，任何瓶子都盖不到 ——
-  ctx.fillStyle = '#D5DCE4'
-  roundedRect(ctx, x, hostY, w, h - slotAreaH, 8)
-  ctx.fill()
-  ctx.strokeStyle = '#CDD5DF'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(x + 6, hostY + 0.5)
-  ctx.lineTo(x + w - 6, hostY + 0.5)
-  ctx.stroke()
+  // —— 底部主机条（外壳色区域内）：状态灯 + 面板读数并排 ——
   // 状态灯（左）：运行中呼吸 1.2 s（visual-style §6）；状态不只靠颜色，配文字
   const breathe = active ? 0.55 + 0.45 * Math.sin((time / 1200) * Math.PI * 2) : 0.35
   ctx.fillStyle = active ? `rgba(30, 156, 107, ${breathe})` : 'rgba(108, 120, 137, 0.4)'
