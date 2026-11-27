@@ -38,13 +38,12 @@ import {
   type ToolId,
 } from './interaction/toolSession'
 
-const index = labStore.getIndex()
-
 function isError(message: string): boolean {
   return /请先|请更换|不能|没有|已使用|不足|未知|不合法|已满/.test(message)
 }
 
 export default function App() {
+  const index = labStore.getIndex()
   const state = useLabState()
   const [selectedUid, setSelectedUid] = useState<string | null>(null)
   const [externalDragItem, setExternalDragItem] = useState<string | null>(null)

@@ -54,6 +54,8 @@ export interface ItemDef {
   params?: { key: string; label: string; min: number; max: number; step: number; unit: string; default: number }[]
   actions: ActionType[]
   desc: string
+  /** 试剂来源（US-05：内置不可删除）；非试剂条目为空。 */
+  source?: 'builtin' | 'custom'
 }
 
 export interface ContentPart {

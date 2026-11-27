@@ -82,6 +82,20 @@ export function Inspector({
     onRequestSeal(instance.uid)
   }
 
+  if (instance && !def) {
+    // 自定义试剂被删除后（TC-API-CUSTOM-004）：显示未知，不崩溃。
+    return (
+      <aside className="inspector panel">
+        <div className="panel-title">属性与操作</div>
+        <div className="inspector-empty">
+          <div className="empty-icon">⚠</div>
+          <p>未知试剂</p>
+          <span>该试剂已被删除，容器中的残留显示为未知</span>
+        </div>
+      </aside>
+    )
+  }
+
   if (!instance || !def) {
     return (
       <aside className="inspector panel">

@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import type { ItemInstance, LabState, Snapshot } from '../types'
 import { ITEM_MAP } from '../data/items'
-import type { Action, Command, CommandResult, ContentPackIndex, DomainState, RuntimeConfig } from '../domain/types'
+import type { Action, Command, CommandResult, ContentPackIndex, DomainState, ReagentDef, RuntimeConfig } from '../domain/types'
 import { DEFAULT_CONFIG } from '../domain/types'
-import { TRANSITIONAL_INDEX } from '../domain/transitionalPack'
+import { DEFAULT_INDEX } from '../data/defaultPack'
+import { setCurrentIndex } from '../data/currentIndex'
+import { applyCatalog } from '../data/catalog'
+import { withCustomReagents } from '../domain/customReagents'
 import { executeCommand } from '../domain/commands'
 import { replay } from '../domain/replay'
 import { EMPTY_RULE_SET, loadRuleSetFromUrl, type RuleSet } from '../domain/rules'
@@ -63,6 +66,8 @@ function feedback(result: CommandResult): StoreFeedback {
 
 export class LabStore {
   private index: ContentPackIndex
+  /** 内容包原始索引（不含自定义试剂）；自定义试剂在其上叠加派生。 */
+  private baseIndex: ContentPackIndex
   private adapter: StorageAdapter
   private archive: ArchiveV2
   private actions: Action[] = []
@@ -73,12 +78,26 @@ export class LabStore {
   private viewState: LabState
   private listeners = new Set<() => void>()
   private pendingNotice: string | null = null
+  /** 全局默认配置（config/app.json，BR-10/D-51）；仅空档（无动作）时应用。 */
+  private globalConfig: RuntimeConfig | null = null
   /** 撤销/重做操作栈：普通命令记光标，删除/恢复/继续记结构快照。 */
   private opLog: Op[] = []
   private redoLog: Op[] = []
 
-  constructor(options: { index?: ContentPackIndex; adapter?: StorageAdapter } = {}) {
-    this.index = options.index ?? TRANSITIONAL_INDEX
+  constructor(options: { index?: ContentPackIndex; adapter?: StorageAdapter; defer?: boolean } = {}) {
+    this.baseIndex = options.index ?? DEFAULT_INDEX
+    this.index = this.baseIndex
+    if (options.defer) {
+      // 启动时先建空壳，待内容包 fetch 校验通过后由 useIndex 完成真正初始化，
+      // 避免用未校验的包迁移本地存档。
+      this.adapter = createLocalStorageAdapter({ index: this.index })
+      this.archive = emptyArchive(this.index.pack)
+      this.actions = []
+      this.cursor = 0
+      this.domainState = replay([], 0, this.index, this.config).state
+      this.viewState = this.toViewState(this.domainState)
+      return
+    }
     this.adapter = options.adapter ?? createLocalStorageAdapter({ index: this.index })
     const loaded = this.adapter.loadCurrent()
     this.archive = loaded.archive ?? emptyArchive(this.index.pack)
@@ -90,8 +109,141 @@ export class LabStore {
     if (this.archive.ruleSetVersion !== 'none') {
       this.ruleSet = { ...EMPTY_RULE_SET, ruleSetVersion: this.archive.ruleSetVersion }
     }
+    this.syncCustomIndex()
     this.domainState = replay(this.actions, this.cursor, this.index, this.config).state
     this.viewState = this.toViewState(this.domainState)
+  }
+
+  /** 追加启动提示（不覆盖已有提示）。 */
+  appendNotice(text: string): void {
+    this.pendingNotice = this.pendingNotice ? `${this.pendingNotice}；${text}` : text
+  }
+
+  /** 应用全局默认配置（config/app.json）；仅对无动作的空档生效（BR-10）。 */
+  useGlobalConfig(config: RuntimeConfig): void {
+    this.globalConfig = { ...config }
+    if (this.archive.actions.length === 0) {
+      this.config = { ...config }
+    }
+  }
+
+  /** 把存档里的自定义试剂叠加进索引与界面目录（US-03/04、data-formats 2.4）。 */
+  private syncCustomIndex(): void {
+    const next = withCustomReagents(this.baseIndex, this.archive.customReagents)
+    this.index = next
+    setCurrentIndex(next)
+    applyCatalog(next.pack)
+  }
+
+  /**
+   * 启动加载内容包后调用（spec 3.4 第 5 步）：替换索引、按新索引重载本地存档，
+   * 存档引用的包版本与当前不一致时给出提示（data-formats 1.9）。
+   */
+  useIndex(index: ContentPackIndex): void {
+    this.baseIndex = index
+    this.index = index
+    setCurrentIndex(index)
+    this.adapter = createLocalStorageAdapter({ index })
+    const loaded = this.adapter.loadCurrent()
+    this.archive = loaded.archive ?? emptyArchive(index.pack)
+    const versionMismatch =
+      this.archive.contentPack.id !== index.pack.packId
+      || this.archive.contentPack.version !== index.pack.packVersion
+    const notices: string[] = []
+    if (loaded.notice) notices.push(loaded.notice)
+    if (versionMismatch && this.archive.actions.length > 0) {
+      notices.push(
+        `内容包版本已变化（存档 ${this.archive.contentPack.id}@${this.archive.contentPack.version} → 当前 ${index.pack.packId}@${index.pack.packVersion}）`,
+      )
+    }
+    if (notices.length > 0) this.appendNotice(notices.join('；'))
+    this.actions = this.archive.actions
+    this.cursor = this.archive.cursor
+    this.config = this.archive.config
+    // 空档（尚无动作）采用全局默认配置；有动作的存档保持其配置快照（BR-10）。
+    if (this.archive.actions.length === 0 && this.globalConfig) {
+      this.config = { ...this.globalConfig }
+    }
+    this.ruleSet = this.archive.ruleSetVersion !== 'none'
+      ? { ...EMPTY_RULE_SET, ruleSetVersion: this.archive.ruleSetVersion }
+      : EMPTY_RULE_SET
+    this.opLog = []
+    this.redoLog = []
+    this.syncCustomIndex()
+    this.domainState = replay(this.actions, this.cursor, this.index, this.config).state
+    this.viewState = this.toViewState(this.domainState)
+    this.notify()
+  }
+
+  // —— 自定义试剂（TC-API-CUSTOM-001～005） ——
+
+  /** 全部自定义试剂（随方案存档）。 */
+  customReagents(): ReagentDef[] {
+    return [...this.archive.customReagents]
+  }
+
+  /** 台上内容物引用某试剂的次数（删除前确认用，US-05）。 */
+  reagentUsageCount(reagentId: string): number {
+    let count = 0
+    for (const instance of this.domainState.instances) {
+      count += instance.contents.filter((part) => part.reagentId === reagentId).length
+    }
+    return count
+  }
+
+  /**
+   * 新建/更新自定义试剂（US-03/04）。
+   * id 与内容包内置试剂冲突时拒绝保存（data-formats 1.2）。
+   */
+  saveCustomReagent(input: {
+    id?: string
+    name: string
+    color: string
+    appearance: ReagentDef['appearance']
+    bottleVolumeUl: number
+    desc?: string
+  }): { ok: boolean; message: string } {
+    const name = input.name.trim()
+    if (!name) return { ok: false, message: '请填写试剂名称' }
+    if (!/^#[0-9a-fA-F]{6}$/.test(input.color)) return { ok: false, message: '颜色必须是 #RRGGBB 格式' }
+    if (!Number.isFinite(input.bottleVolumeUl) || input.bottleVolumeUl <= 0) {
+      return { ok: false, message: '瓶装量必须大于 0' }
+    }
+    const id = input.id ?? `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+    const existing = this.archive.customReagents.find((item) => item.id === id)
+    if (!existing && this.baseIndex.reagents.has(id)) {
+      return { ok: false, message: `id「${id}」与内容包内置试剂冲突，请更换名称` }
+    }
+    const reagent: ReagentDef = {
+      id,
+      name,
+      shortName: name,
+      color: input.color,
+      appearance: input.appearance,
+      bottleVolumeUl: input.bottleVolumeUl,
+      source: 'custom',
+      desc: input.desc?.trim() || undefined,
+    }
+    const customs = existing
+      ? this.archive.customReagents.map((item) => (item.id === id ? reagent : item))
+      : [...this.archive.customReagents, reagent]
+    this.archive = { ...this.archive, customReagents: customs }
+    this.syncCustomIndex()
+    this.recompute()
+    return { ok: true, message: existing ? '已更新自定义试剂' : '已新建自定义试剂' }
+  }
+
+  /** 删除自定义试剂（US-05）；内置试剂不存在于 customReagents，天然拒绝。 */
+  deleteCustomReagent(id: string): { ok: boolean; message: string } {
+    const target = this.archive.customReagents.find((item) => item.id === id)
+    if (!target) return { ok: false, message: '该试剂不是自定义试剂，不能删除' }
+    this.archive = {
+      ...this.archive,
+      customReagents: this.archive.customReagents.filter((item) => item.id !== id),
+    }
+    this.syncCustomIndex()
+    this.recompute()
+    return { ok: true, message: `已删除自定义试剂「${target.name}」` }
   }
 
   subscribe = (listener: () => void) => {
@@ -143,7 +295,10 @@ export class LabStore {
       ruleSetVersion: this.ruleSet.ruleSetVersion,
       updatedAt: now,
     }
-    this.adapter.saveCurrent(this.archive)
+    if (!this.adapter.saveCurrent(this.archive)) {
+      // 存储配额满/不可用：提示但实验继续（TC-API-STORE-007）。
+      this.pendingNotice = '保存失败：本地存储不可用或空间已满，实验可继续'
+    }
   }
 
   private recompute() {
@@ -549,6 +704,7 @@ export class LabStore {
     this.config = archive.config
     this.opLog = []
     this.redoLog = []
+    this.syncCustomIndex()
     this.recompute()
   }
 
@@ -583,7 +739,8 @@ export class LabStore {
   }
 }
 
-export const labStore = new LabStore()
+// 浏览器启动时先建空壳（defer），main.tsx 完成内容包 fetch/校验后调 useIndex。
+export const labStore = new LabStore({ defer: true })
 
 export function useLabState(): LabState {
   return useSyncExternalStore(labStore.subscribe, labStore.getSnapshot)

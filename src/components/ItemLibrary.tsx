@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { ItemCategory } from '../types'
+import type { ReagentDef } from '../domain/types'
 import { CATEGORY_LABELS, ITEMS } from '../data/items'
+import { labStore, useLabState } from '../engine/store'
+import { ReagentEditor } from './ReagentEditor'
 
 interface Props {
   onDragStartItem: (itemId: string) => void
@@ -39,9 +42,18 @@ function ItemGlyph({ category }: { category: ItemCategory }) {
   )
 }
 
+/**
+ * 器材库（spec 5.2⑥、US-01/03～05）：
+ * 条目来自内容包派生目录；自定义试剂带编辑/删除入口，内置试剂不显示删除。
+ * 订阅 store：保存/删除试剂后即时刷新（US-04 同步）。
+ */
 export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Props) {
+  // 订阅 store：保存/删除试剂后重渲染；state 进 useMemo 依赖以刷新目录（US-04 同步）。
+  const state = useLabState()
   const [category, setCategory] = useState<ItemCategory | 'all'>('all')
   const [query, setQuery] = useState('')
+  const [collapsed, setCollapsed] = useState(false)
+  const [editor, setEditor] = useState<{ open: boolean; editing: ReagentDef | null }>({ open: false, editing: null })
 
   const filtered = useMemo(() => ITEMS.filter((item) => {
     // 第 3 步起，移液枪和枪头盒从左侧工具条 / 取用点进入，不再作为台面器材拖放。
@@ -50,56 +62,127 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
     const q = query.trim().toLowerCase()
     const matchQuery = !q || item.name.toLowerCase().includes(q) || item.shortName.toLowerCase().includes(q)
     return matchCategory && matchQuery
-  }), [category, query])
+  }), [category, query, state])
+
+  const startEdit = (itemId: string) => {
+    const reagent = labStore.customReagents().find((item) => item.id === itemId)
+    if (reagent) setEditor({ open: true, editing: reagent })
+  }
+
+  const removeReagent = (itemId: string, displayName: string) => {
+    const usage = labStore.reagentUsageCount(itemId)
+    const warning = usage > 0 ? `该试剂正被台上的 ${usage} 处内容物引用，删除后将显示为「未知试剂」。` : ''
+    if (!window.confirm(`删除自定义试剂「${displayName}」？${warning}`)) return
+    const result = labStore.deleteCustomReagent(itemId)
+    if (!result.ok) window.alert(result.message)
+  }
 
   return (
-    <aside className="library panel">
-      <div className="panel-title">器材库</div>
-      <input
-        className="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="搜索器材 / 试剂…"
-        aria-label="搜索器材"
-      />
-      <div className="category-tabs">
-        {CATEGORIES.map((c) => (
+    <aside
+      className="library panel"
+      data-collapsed={collapsed ? 'true' : 'false'}
+      style={collapsed ? { width: 52, minWidth: 52, padding: '10px 6px' } : undefined}
+    >
+      <div className="panel-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        {!collapsed && <span>器材库</span>}
+        <button
+          className="btn ghost"
+          style={{ marginLeft: collapsed ? 'auto' : 0, fontSize: 14, padding: '2px 8px' }}
+          aria-label={collapsed ? '展开器材库' : '收起器材库'}
+          title={collapsed ? '展开器材库' : '收起器材库'}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          {collapsed ? '»' : '«'}
+        </button>
+        {!collapsed && (
           <button
-            key={c}
-            className={category === c ? 'tab active' : 'tab'}
-            onClick={() => setCategory(c)}
+            className="btn primary"
+            style={{ fontSize: 12, padding: '3px 10px' }}
+            onClick={() => setEditor({ open: true, editing: null })}
           >
-            {c === 'all' ? '全部' : CATEGORY_LABELS[c]}
+            ＋ 新建试剂
           </button>
-        ))}
+        )}
       </div>
-      <div className="item-list">
-        {filtered.map((item) => (
-          <div
-            key={item.id}
-            className="item-card"
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData('text/plain', item.id)
-              e.dataTransfer.effectAllowed = 'copy'
-              onDragStartItem(item.id)
-            }}
-            onDragEnd={onDragEndItem}
-            onDoubleClick={() => onQuickAdd(item.id)}
-            title={item.desc}
-          >
-            <div className="item-glyph"><ItemGlyph category={item.category} /></div>
-            <div className="item-info">
-              <div className="item-name">{item.shortName}</div>
-              <div className="item-meta">
-                {item.capacity ? `${item.capacity} ${item.unit ?? ''}` : CATEGORY_LABELS[item.category]}
-              </div>
-            </div>
+      {!collapsed && (
+        <>
+          <input
+            className="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索器材 / 试剂…"
+            aria-label="搜索器材"
+          />
+          <div className="category-tabs">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c}
+                className={category === c ? 'tab active' : 'tab'}
+                onClick={() => setCategory(c)}
+              >
+                {c === 'all' ? '全部' : CATEGORY_LABELS[c]}
+              </button>
+            ))}
           </div>
-        ))}
-        {filtered.length === 0 && <div className="empty-hint">没有匹配的器材</div>}
-      </div>
-      <div className="library-foot">拖到实验台，或双击快速放置</div>
+          <div className="item-list">
+            {filtered.map((item) => (
+              <div
+                key={item.id}
+                className="item-card"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/plain', item.id)
+                  e.dataTransfer.effectAllowed = 'copy'
+                  onDragStartItem(item.id)
+                }}
+                onDragEnd={onDragEndItem}
+                onDoubleClick={() => onQuickAdd(item.id)}
+                title={item.desc}
+              >
+                <div className="item-glyph"><ItemGlyph category={item.category} /></div>
+                <div className="item-info">
+                  <div className="item-name">{item.shortName}</div>
+                  <div className="item-meta">
+                    {item.capacity ? `${item.capacity} ${item.unit ?? ''}` : CATEGORY_LABELS[item.category]}
+                  </div>
+                </div>
+                {item.category === 'reagent' && item.source === 'custom' && (
+                  <div
+                    className="item-ops"
+                    style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}
+                    onDragStart={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      className="btn tiny"
+                      title="编辑"
+                      onClick={(e) => { e.stopPropagation(); startEdit(item.id) }}
+                    >
+                      编辑
+                    </button>
+                    <button
+                      className="btn tiny"
+                      title="删除"
+                      onClick={(e) => { e.stopPropagation(); removeReagent(item.id, item.shortName) }}
+                    >
+                      删
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {filtered.length === 0 && <div className="empty-hint">没有匹配的器材</div>}
+          </div>
+          <div className="library-foot">拖到实验台，或双击快速放置</div>
+        </>
+      )}
+
+      {editor.open && (
+        <ReagentEditor
+          editing={editor.editing}
+          onClose={() => setEditor({ open: false, editing: null })}
+        />
+      )}
     </aside>
   )
 }

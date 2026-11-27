@@ -32,10 +32,17 @@ async function actions(page: Page) {
   }).__labTest.actions())
 }
 
-async function place(page: Page, itemId: string, x: number, y: number) {
-  await page.evaluate(({ itemId, x, y }) => (window as unknown as {
+async function place(page: Page, itemId: string, x: number, y: number): Promise<string> {
+  return page.evaluate(({ itemId, x, y }) => (window as unknown as {
     __labTest: { place: (id: string, x: number, y: number) => string }
   }).__labTest.place(itemId, x, y), { itemId, x, y })
+}
+
+/** 库存瓶默认已盖（D-49，spec 3.4 第 5 步生效）；吸液前先开盖（US-10 前置）。 */
+async function openBottle(page: Page, uid: string): Promise<void> {
+  await page.evaluate((target) => (window as unknown as {
+    __labTest: { toggleSeal: (uid: string) => unknown }
+  }).__labTest.toggleSeal(target), uid)
 }
 
 async function canvasBox(page: Page) {
@@ -86,9 +93,11 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   test.setTimeout(120_000)
   await ready(page)
   await place(page, 'flask-250', 120, 180)
-  await place(page, 'lb-broth', 300, 180)
-  await place(page, 'ampicillin', 430, 180)
-  await place(page, 'shaker', 700, 150)
+  const lbUid = await place(page, 'lb-broth', 300, 180)
+  const ampUid = await place(page, 'ampicillin', 430, 180)
+  await place(page, 'shaker', 620, 120)
+  await openBottle(page, lbUid)
+  await openBottle(page, ampUid)
 
   // 移液枪：装新枪头。
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
@@ -134,7 +143,8 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   await page.locator('.toolrail-list').getByRole('button', { name: '选择' }).click()
   const shaker = (await instances(page)).find((item) => item.itemId === 'shaker')!
   flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
-  const slotCenter = { x: shaker.x + 8 + 42, y: shaker.y + 8 + 21 }
+  // 真实槽位 1：x 30mm、y 120mm、230mm 见方 × SCALE 0.75 → 中心 (+108.75, +176.25)
+  const slotCenter = { x: shaker.x + 108.75, y: shaker.y + 176.25 }
   const start = { x: flask.x + 37, y: flask.y + 48 }
   await page.mouse.move(box.x + start.x, box.y + start.y)
   await page.mouse.down()
@@ -149,7 +159,7 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   expect(flask.slotId).toBe('1')
 
   // 启动、加等待说明、停止。
-  await page.mouse.click(box.x + shaker.x + 150, box.y + shaker.y + 90)
+  await page.mouse.click(box.x + shaker.x + 350, box.y + shaker.y + 500)
   await expect(page.locator('.selected-name')).toHaveText('恒温摇床')
   await page.getByRole('button', { name: '启动' }).click()
   let device = (await instances(page)).find((item) => item.itemId === 'shaker')!
@@ -177,7 +187,8 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
 test('枪头排空后不显示液体颜色，持液时才显示（D-75）', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
-  await place(page, 'lb-broth', 330, 200)
+  const lbUid = await place(page, 'lb-broth', 330, 200)
+  await openBottle(page, lbUid)
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
   await clickDock(page, 'tip')
 
@@ -226,8 +237,10 @@ test('浮动提示：输入框可点击输入，退枪头按钮可用，工具�
 test('枪头：同一种溶液可反复吸，换另一种溶液必须更换', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
-  await place(page, 'lb-broth', 330, 200)
-  await place(page, 'ampicillin', 450, 200)
+  const lbUid = await place(page, 'lb-broth', 330, 200)
+  const ampUid = await place(page, 'ampicillin', 450, 200)
+  await openBottle(page, lbUid)
+  await openBottle(page, ampUid)
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
   await clickDock(page, 'tip')
 
@@ -300,7 +313,8 @@ test('移液管、注射器与滤器：取液量在提示里输入，滤器随�
 test('移液管与注射器排空后点弃去区可弃去（spec 5.4 流程 D）', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 120, 180)
-  await place(page, 'lb-broth', 330, 180)
+  const lbUid = await place(page, 'lb-broth', 330, 180)
+  await openBottle(page, lbUid)
   const box = await canvasBox(page)
 
   // 移液管：取用 → 吸液 → 排空 → 点弃去区。

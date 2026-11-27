@@ -12,6 +12,7 @@ test('旧界面：放置 → 加液 → 盖盖 → 等待 → 观察 → 震荡'
 
   await page.goto('/')
   await expect(page.getByText('虚拟生物实验台')).toBeVisible()
+  await page.waitForFunction(() => Boolean((window as unknown as { __labTest?: unknown }).__labTest))
 
   // 双击器材库的「摇瓶」快速放置到台面。
   await page.locator('.item-name').filter({ hasText: /^摇瓶$/ }).first().dblclick()
@@ -48,19 +49,24 @@ test('旧界面：放置 → 加液 → 盖盖 → 等待 → 观察 → 震荡'
   await expect(page.locator('.step-label', { hasText: '观察 · 有气泡' })).toBeVisible()
 
   // 第 3 步起，设备不再用「震荡」按钮，而是把容器拖进槽位后启动。
-  await page.locator('.item-name').filter({ hasText: /^摇床$/ }).first().dblclick()
+  // 摇床为真实尺寸（405×540 px），quickAdd 网格落点会盖住摇瓶，改用 API 放到右侧空位。
+  await page.evaluate(() => (window as unknown as {
+    __labTest: { place: (id: string, x: number, y: number) => string }
+  }).__labTest.place('shaker', 480, 40))
   const placed = await page.evaluate(() => (window as unknown as {
     __labTest: { instances: () => { itemId: string; x: number; y: number }[] }
   }).__labTest.instances())
   const flask = placed.find((item) => item.itemId === 'flask-250')!
   const shaker = placed.find((item) => item.itemId === 'shaker')!
+  // 槽位 1 中心：x 30mm、y 120mm、230mm 见方 × 0.75 → (+108.75, +176.25)
   await page.mouse.move(box.x + flask.x + 37, box.y + flask.y + 48)
   await page.mouse.down()
-  await page.mouse.move(box.x + shaker.x + 140, box.y + shaker.y + 77, { steps: 8 })
+  await page.mouse.move(box.x + shaker.x + 108.75, box.y + shaker.y + 176.25, { steps: 8 })
   await page.mouse.up()
   await expect(page.locator('.step-label', { hasText: '装入设备' })).toBeVisible()
 
-  await page.mouse.click(box.x + shaker.x + 145, box.y + shaker.y + 85)
+  // 点主机条（非槽位区）选中摇床，避免点到已装入的摇瓶
+  await page.mouse.click(box.x + shaker.x + 350, box.y + shaker.y + 500)
   await expect(page.locator('.selected-name')).toHaveText('恒温摇床')
   await page.getByRole('button', { name: '启动' }).click()
   await expect(page.locator('.step-label', { hasText: '启动设备' })).toBeVisible()

@@ -73,7 +73,7 @@ test('V-05 贴标签「实验组 1」', async ({ page }) => {
 
 test('V-06 摇床运行，放 3 个 125 mL 瓶', async ({ page }) => {
   await ready(page)
-  const shakerUid = await callLab<string>(page, 'place', 'shaker', 520, 240)
+  const shakerUid = await callLab<string>(page, 'place', 'shaker', 450, 100)
   const flaskUids: string[] = []
   for (const x of [560, 660, 760]) {
     flaskUids.push(await callLab<string>(page, 'place', 'flask-125', x, 200))
@@ -94,6 +94,8 @@ test('V-07 用过的枪头（排空后：无液体色 + 使用中标记）', asy
   await ready(page)
   await callLab(page, 'place', 'flask-250', 150, 200)
   await callLab(page, 'place', 'lb-broth', 330, 200)
+  // 库存瓶默认已盖（D-49），吸液前开盖（US-10）
+  await callLab(page, 'toggleSeal', await callLab<string>(page, 'find', 'lb-broth'))
   await page.locator('.toolrail-list').getByRole('button', { name: '移液枪' }).click()
   const dock = await callLab<{ key: string; x: number; y: number; w: number; h: number }[]>(page, 'dock')
   const tip = dock.find((entry) => entry.key === 'tip')!

@@ -1,4 +1,5 @@
 import type { ContainerDef, EquipmentDef, SlotDef } from './types'
+import { SCALE } from './dimensions'
 
 interface Positioned { x: number; y: number }
 
@@ -18,10 +19,9 @@ export interface Box {
 }
 
 const EQUIPMENT_BOX: Record<string, { w: number; h: number }> = {
-  // 摇床（S4-08 修订）：上部 160 px 为 2×2 槽位区（行距容纳 125 mL 瓶不重叠），
-  // 底部另留 48 px 主机条（状态灯 + 面板读数），前排瓶子不再遮挡主机显示。
-  // 宽度仍与 e2e 槽位坐标耦合，真实外形（540×720 mm）留待第 5 步内容包化。
-  shaker: { w: 190, h: 208 },
+  // 摇床真实外形 540×720 mm × SCALE=0.75（equipment-dimensions §3，第 5 步落地）。
+  // 上部 450 px 为摇板区（含 2×2 真实 230 mm 槽位），底部 90 px 主机条（状态灯 + 面板读数）。
+  shaker: { w: 540 * SCALE, h: 720 * SCALE },
   centrifuge: { w: 150, h: 100 },
   incubator: { w: 146, h: 148 },
   hood: { w: 168, h: 116 },
@@ -33,7 +33,8 @@ const EQUIPMENT_BOX: Record<string, { w: number; h: number }> = {
  * 未列出的设备 = 整个框都是槽位区。
  */
 const SLOT_AREA: Record<string, number> = {
-  shaker: 160,
+  // 摇板区到 y=600 mm（槽位 y 120..590 mm）× SCALE = 450 px；主机条 540-450=90 px。
+  shaker: 600 * SCALE,
 }
 
 const CONTAINER_SIZE: Record<string, { w: number; h: number }> = {
@@ -60,10 +61,28 @@ export interface SlotLayout {
   rect: Box
 }
 
-/** 设备内部槽位的屏幕矩形；按槽位数量自动排成 1、2 或 2×2 网格。 */
+/**
+ * 设备内部槽位的屏幕矩形。
+ * 设备框按真实比例（footprint × SCALE ≈ box）时直接用内容包毫米坐标（X5 设备定义驱动，
+ * 第 5 步摇床落地 230 mm 槽位）；示意框设备回退为 1、2 或 2×2 自动网格。
+ */
 export function slotLayouts(device: Positioned, def: EquipmentDef): SlotLayout[] {
   const box = equipmentBox(def)
-  // 槽位只在槽位区内排布（摇床底部 48 px 主机条不参与，S4-08 修订）
+  const realScale =
+    Math.abs(def.footprintMm.width * SCALE - box.w) < 1
+    && Math.abs(def.footprintMm.depth * SCALE - box.h) < 1
+  if (realScale) {
+    return def.slots.map((slot) => ({
+      slot,
+      rect: {
+        x: device.x + slot.xMm * SCALE,
+        y: device.y + slot.yMm * SCALE,
+        w: slot.widthMm * SCALE,
+        h: slot.depthMm * SCALE,
+      },
+    }))
+  }
+  // 槽位只在槽位区内排布（摇床底部主机条不参与，S4-08 修订）
   const areaH = SLOT_AREA[def.visual] ?? box.h
   const count = Math.max(1, def.slots.length)
   const cols = count === 1 ? 1 : 2

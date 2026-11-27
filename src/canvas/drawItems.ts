@@ -720,8 +720,8 @@ function drawWellplate({ ctx, x, y, instance, lift = false }: DrawArgs) {
  */
 function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: DrawArgs) {
   const { w, h } = itemSizePx(instance.itemId)
-  const slotAreaH = 160 // 与 layout.ts SLOT_AREA 一致
-  const hostY = y + slotAreaH // 主机条上沿
+  const slotAreaH = 450 // 与 layout.ts SLOT_AREA.shaker 一致（真实摇板区 480 mm×SCALE）
+  const hostY = y + slotAreaH // 主机条上沿（真实 90 px 高）
   const rpm = instance.params.rpm ?? 180
   const temp = instance.params.temp ?? 37
   const active = runningDevice && rpm > 0
@@ -749,23 +749,24 @@ function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: 
   ctx.fill()
   ctx.restore()
 
-  // —— 底部主机条（外壳色区域内）：状态灯 + 面板读数并排 ——
+  // —— 底部主机条（90 px 高，内容垂直居中）：状态灯 + 面板读数并排 ——
+  const hostCenter = hostY + 45
   // 状态灯（左）：运行中呼吸 1.2 s（visual-style §6）；状态不只靠颜色，配文字
   const breathe = active ? 0.55 + 0.45 * Math.sin((time / 1200) * Math.PI * 2) : 0.35
   ctx.fillStyle = active ? `rgba(30, 156, 107, ${breathe})` : 'rgba(108, 120, 137, 0.4)'
-  ctx.beginPath(); ctx.arc(x + 16, hostY + 17, 4, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(x + 16, hostCenter - 14, 4, 0, Math.PI * 2); ctx.fill()
   ctx.fillStyle = active ? '#1E9C6B' : '#6C7889'
   ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'left'
-  ctx.fillText(active ? '运行中' : '待机', x + 27, hostY + 21)
+  ctx.fillText(active ? '运行中' : '待机', x + 27, hostCenter - 10)
   ctx.fillStyle = '#6C7889'
   ctx.font = '9px system-ui, sans-serif'
-  ctx.fillText(`已设 ${rpm} rpm`, x + 12, hostY + 38)
+  ctx.fillText(`已设 ${rpm} rpm`, x + 12, hostCenter + 14)
   // 面板读数（右）：深色底（visual-style §5）
-  ctx.fillStyle = '#1E2632'; roundedRect(ctx, x + w - 86, hostY + 7, 70, 34, 4); ctx.fill()
-  ctx.fillStyle = '#8AE6BC'; ctx.font = '12px ui-monospace, monospace'; ctx.textAlign = 'left'
-  ctx.fillText(`${rpm} rpm`, x + w - 80, hostY + 21)
-  ctx.fillStyle = '#F5C77E'; ctx.font = '10px ui-monospace, monospace'
-  ctx.fillText(`${temp}℃`, x + w - 80, hostY + 34)
+  ctx.fillStyle = '#1E2632'; roundedRect(ctx, x + w - 96, hostCenter - 22, 80, 44, 4); ctx.fill()
+  ctx.fillStyle = '#8AE6BC'; ctx.font = '13px ui-monospace, monospace'; ctx.textAlign = 'left'
+  ctx.fillText(`${rpm} rpm`, x + w - 88, hostCenter - 3)
+  ctx.fillStyle = '#F5C77E'; ctx.font = '11px ui-monospace, monospace'
+  ctx.fillText(`${temp}℃`, x + w - 88, hostCenter + 14)
   ctx.restore()
   label(ctx, '恒温摇床', x, y + h + 14, w)
   return { w, h }

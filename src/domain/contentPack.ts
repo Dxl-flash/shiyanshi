@@ -9,6 +9,7 @@ import type {
   SealDef,
   ToolDef,
 } from './types'
+import { buildCalibratedTable, cylinderGeometry } from './geometry'
 
 /**
  * 内容包加载与校验（data-formats 1.8、BR-20）。
@@ -116,6 +117,20 @@ function checkGeometry(item: Obj, label: string, errors: string[]) {
   if (!Array.isArray(geometry.graduationsMl) || !geometry.graduationsMl.every(isFiniteNumber)) {
     errors.push(`${label}: graduationsMl 必须是数字数组`)
   }
+
+  // TC-API-CP-004：校准后的体积表与标称容量误差必须 <1%（data-formats 1.4/1.8）。
+  // 初值积分允许偏离标称（真实内壁），但校准仍无法收敛到标称时视为几何错误。
+  if (typeof (item as { capacityUl?: unknown }).capacityUl === 'number') {
+    const capacityUl = (item as { capacityUl: number }).capacityUl
+    if (capacityUl > 0 && Array.isArray(geometry.segments) && geometry.segments.length >= 2) {
+      const calibration = buildCalibratedTable(geometry.segments as { heightMm: number; innerDiameterMm: number }[], capacityUl)
+      if (calibration.errorRatio >= 0.01) {
+        errors.push(
+          `${label}: 几何积分容量与标称不一致（误差 ${(calibration.errorRatio * 100).toFixed(1)}%），请运行校准或修正几何`,
+        )
+      }
+    }
+  }
 }
 
 function checkContainer(item: Obj, label: string, errors: string[]) {
@@ -176,6 +191,11 @@ function checkEquipment(item: Obj, label: string, errors: string[]) {
         if (!isFiniteNumber(slot[key]) || (slot[key] as number) < 0) errors.push(`${label}: slots[${index}].${key} 必须是非负数`)
       }
       if (!isStringArray(slot.accepts) || slot.accepts.length === 0) errors.push(`${label}: slots[${index}].accepts 必须是非空字符串数组`)
+      else {
+        for (const kind of slot.accepts) {
+          if (!CONTAINER_KINDS.includes(kind)) errors.push(`${label}: slots[${index}].accepts 引用了不存在的容器类型 "${kind}"`)
+        }
+      }
     })
   }
 
@@ -365,6 +385,54 @@ export function buildIndex(pack: ContentPack, options: IndexOptions = {}): Conte
     legacyItemToDefId,
     defToLegacyItemId,
   }
+}
+
+/**
+ * 为试剂合成库存瓶容器定义（容量按瓶装量圆柱化）。
+ * 内容包只写试剂、不写瓶时由索引构建自动补齐（US-07 只改配置即可用）；
+ * 自定义试剂（data-formats 2.4）复用同一规则。
+ */
+export function bottleDefForReagent(reagent: ReagentDef): ContainerDef {
+  return {
+    id: `bottle-${reagent.id}`,
+    name: `${reagent.shortName}瓶`,
+    shortName: `${reagent.shortName}瓶`,
+    kind: 'stockBottle',
+    visual: 'bottle',
+    material: 'glass',
+    capacityUl: reagent.bottleVolumeUl,
+    recommendedFillRatio: [0, 1],
+    defaultSealId: 'screw-cap',
+    initialSealState: 'closed',
+    singleUse: 'none',
+    stock: true,
+    reagentId: reagent.id,
+    geometry: cylinderGeometry(reagent.bottleVolumeUl, 176, 2),
+  }
+}
+
+/**
+ * 从内容包构建索引，并生成旧档兼容映射：
+ * 试剂 id ↔ 库存瓶 id（`bottle-<试剂id>`，data-formats 2.4 迁移规则）。
+ * 未显式提供库存瓶的试剂自动补齐（US-07）。
+ * 其余 id 直通（resolveLegacyItemId / legacyItemIdForDef 未命中时回退原值） */
+export function buildIndexWithLegacy(pack: ContentPack): ContentPackIndex {
+  const stockIds = new Set(pack.containers.filter((item) => item.stock).map((item) => item.id))
+  const synthesized = pack.reagents
+    .filter((reagent) => !stockIds.has(`bottle-${reagent.id}`))
+    .map(bottleDefForReagent)
+  const full: ContentPack = synthesized.length > 0
+    ? { ...pack, containers: [...pack.containers, ...synthesized] }
+    : pack
+
+  const legacyItemToDefId = new Map<string, string>()
+  const defToLegacyItemId = new Map<string, string>()
+  for (const reagent of full.reagents) {
+    const bottleId = `bottle-${reagent.id}`
+    legacyItemToDefId.set(reagent.id, bottleId)
+    defToLegacyItemId.set(bottleId, reagent.id)
+  }
+  return buildIndex(full, { legacyItemToDefId, defToLegacyItemId })
 }
 
 export function defById(index: ContentPackIndex, defId: string): AnyDef | undefined {

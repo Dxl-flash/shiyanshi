@@ -27,7 +27,8 @@ export interface ImportResult {
 
 export interface StorageAdapter {
   loadCurrent(): LoadResult
-  saveCurrent(archive: ArchiveV2): void
+  /** 返回是否保存成功；失败时业务层提示但不阻断实验（TC-API-STORE-007）。 */
+  saveCurrent(archive: ArchiveV2): boolean
   listPlans(): PlanSummary[]
   savePlan(archive: ArchiveV2): string
   deletePlan(id: string): void
@@ -108,8 +109,10 @@ export function createLocalStorageAdapter(options: LocalStorageAdapterOptions): 
     saveCurrent(archive) {
       try {
         storage.setItem(KEY_CURRENT, serializeArchive(archive))
+        return true
       } catch {
-        // 存储不可用或配额满：不阻断实验（TC-API-STORE-007）。
+        // 存储不可用或配额满：不阻断实验（TC-API-STORE-007），由业务层提示。
+        return false
       }
     },
 

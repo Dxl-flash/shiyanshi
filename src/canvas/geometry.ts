@@ -1,6 +1,6 @@
-import type { Segment } from '../domain/types'
+import type { ContainerDef, Segment } from '../domain/types'
 import {
-  flaskDims,
+  flaskDims as lookupFlaskDims,
   stockBottleDims,
   DISH_MM,
   SCALE,
@@ -9,22 +9,58 @@ import {
   type FlaskDims,
 } from '../domain/dimensions'
 import { buildCalibratedTable, heightAtVolumeMm, type VolumeTable } from '../domain/geometry'
+import { currentIndex } from '../data/currentIndex'
 import { ITEM_MAP } from '../data/items'
 
 /**
- * 容器几何库（S4-03）：真实尺寸（mm）→ 画布像素，以及体积 → 液面高度。
+ * 容器几何库（S4-03，第 5 步改为读内容包）：真实尺寸（mm）→ 画布像素，以及体积 → 液面高度。
  *
  * - 比例尺见 domain/dimensions 的 SCALE（1 mm = 0.75，visual-style §1）。
- * - 液面高度用 domain 的分段几何查表（三角瓶下粗上细，非线性），不是体积比例线性拍脑袋。
- * - 视觉轮廓用 equipment-dimensions 的真实外径；查表用按标称容量校准后的体积表
- *   （校准只改体积表，不改视觉壁厚，见 equipment-dimensions §4.3）。
+ * - 摇瓶外形与内腔分段来自内容包 geometry（equipment-dimensions §4.2 初值 + 校准），
+ *   不再查本地尺寸表；内容包找不到时回退 FLASK_DIMS（兼容直接调用的测试）。
+ * - 液面高度用分段几何查表（下粗上细，非线性），不是体积比例线性拍脑袋。
  */
 
-export { SCALE, flaskDims }
+export { SCALE }
 
 export interface SizePx {
   w: number
   h: number
+}
+
+function flaskDefByCapacity(capacityUl: number): ContainerDef | undefined {
+  for (const def of currentIndex().containers.values()) {
+    if (def.kind === 'flask' && def.capacityUl === capacityUl) return def
+  }
+  return undefined
+}
+
+function stockDefByReagent(reagentId: string): ContainerDef | undefined {
+  for (const def of currentIndex().containers.values()) {
+    if (def.stock && def.reagentId === reagentId) return def
+  }
+  return undefined
+}
+
+/** 内容包几何 → 绘制用 FlaskDims（外轮廓 + 三段内腔控制点）。 */
+function dimsFromDef(def: ContainerDef): FlaskDims | null {
+  const outer = def.geometry.outer
+  if (!outer) return null
+  const segments = def.geometry.segments
+  const last = segments[segments.length - 1]
+  const shoulder = segments.length >= 3 ? segments[1] : last
+  return {
+    capacityUl: def.capacityUl,
+    baseMm: outer.baseDiameterMm,
+    heightMm: outer.heightMm,
+    neckMm: outer.neckDiameterMm,
+    wallMm: def.geometry.wallThicknessMm,
+    innerHeightMm: last.heightMm,
+    baseInnerMm: segments[0].innerDiameterMm,
+    shoulderHeightMm: shoulder.heightMm,
+    shoulderInnerMm: shoulder.innerDiameterMm,
+    neckInnerMm: last.innerDiameterMm,
+  }
 }
 
 function flaskSegments(dims: FlaskDims): Segment[] {
@@ -35,13 +71,21 @@ function flaskSegments(dims: FlaskDims): Segment[] {
   ]
 }
 
+/** 摇瓶绘制尺寸：内容包优先，回退本地表（仅用于包中不存在的容量）。 */
+export function flaskDims(capacityUl: number): FlaskDims {
+  const def = flaskDefByCapacity(capacityUl)
+  const derived = def ? dimsFromDef(def) : null
+  return derived ?? lookupFlaskDims(capacityUl)
+}
+
 const tableCache = new Map<number, VolumeTable>()
 
 function volumeTable(capacityUl: number): VolumeTable {
   const cached = tableCache.get(capacityUl)
   if (cached) return cached
-  const dims = flaskDims(capacityUl)
-  const table = buildCalibratedTable(flaskSegments(dims), capacityUl).table
+  const def = flaskDefByCapacity(capacityUl)
+  const segments = def ? def.geometry.segments : flaskSegments(lookupFlaskDims(capacityUl))
+  const table = buildCalibratedTable(segments, capacityUl).table
   tableCache.set(capacityUl, table)
   return table
 }
@@ -49,8 +93,7 @@ function volumeTable(capacityUl: number): VolumeTable {
 /** 液面高度（px，自瓶底向上）。空液返回 0。 */
 export function liquidHeightPx(capacityUl: number, volumeUl: number): number {
   if (volumeUl <= 0) return 0
-  const dims = flaskDims(capacityUl)
-  const mm = heightAtVolumeMm(volumeTable(dims.capacityUl), volumeUl)
+  const mm = heightAtVolumeMm(volumeTable(capacityUl), volumeUl)
   return mm * SCALE
 }
 
@@ -74,9 +117,8 @@ export function flaskSizePx(capacityUl: number): SizePx {
 }
 
 /**
- * 任意物品的绘制/命中尺寸（px），按 itemId 查询，只依赖定义不依赖实例状态
- * （App.dropItem 只传 itemId）。容器用真实尺寸；设备/工具沿用第 3 步简化尺寸
- * （设备真实化在 S4-05）。
+ * 任意物品的绘制/命中尺寸（px），按 itemId 查询，只依赖定义不依赖实例状态。
+ * 摇瓶/库存瓶尺寸来自内容包 geometry.outer；其余沿用视觉类型常量。
  */
 export function itemSizePx(itemId: string): SizePx {
   const def = ITEM_MAP[itemId]
@@ -93,9 +135,12 @@ export function itemSizePx(itemId: string): SizePx {
     case 'wellplate':
       return { w: WELLPLATE_MM.width * SCALE, h: WELLPLATE_MM.depth * SCALE }
     case 'bottle': {
-      // 试剂库存瓶按瓶装量匹配 GL45 规格
-      const dims = stockBottleDims((def.defaultVolume ?? 500) * 1000)
-      return { w: dims.diameterMm * SCALE, h: dims.heightMm * SCALE }
+      // 库存瓶按试剂找内容包定义（GL45 外形），回退按瓶装量查表
+      const stock = stockDefByReagent(itemId)
+      const outer = stock?.geometry.outer
+      if (outer) return { w: outer.baseDiameterMm * SCALE, h: outer.heightMm * SCALE }
+      const bottle = stockBottleDims((def.defaultVolume ?? 500) * 1000)
+      return { w: bottle.diameterMm * SCALE, h: bottle.heightMm * SCALE }
     }
     case 'beaker':
       return { w: 64, h: 76 }
@@ -104,7 +149,8 @@ export function itemSizePx(itemId: string): SizePx {
     case 'tipbox':
       return { w: 68, h: 44 }
     case 'shaker':
-      return { w: 190, h: 208 }
+      // 真实外形 540×720 mm × SCALE（equipment-dimensions §3，第 5 步落地）
+      return { w: 540 * SCALE, h: 720 * SCALE }
     case 'centrifuge':
       return { w: 150, h: 100 }
     case 'incubator':
