@@ -18,7 +18,9 @@ export interface Box {
 }
 
 const EQUIPMENT_BOX: Record<string, { w: number; h: number }> = {
-  shaker: { w: 190, h: 108 },
+  // 摇床加高（S4-08）：2×2 槽位行距容纳 125 mL 瓶（85 px）不重叠；
+  // 宽度仍与 e2e 槽位坐标耦合，真实外形（540×720 mm）留待第 5 步内容包化。
+  shaker: { w: 190, h: 160 },
   centrifuge: { w: 150, h: 100 },
   incubator: { w: 146, h: 148 },
   hood: { w: 168, h: 116 },

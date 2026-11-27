@@ -4,7 +4,9 @@ import { ITEM_MAP } from '../data/items'
 import { slotLayouts } from '../domain/layout'
 import { dockLayout, dockShelf, type DockKey } from './dock'
 import { drawItem, itemBounds } from './drawItems'
-import { roundedRect, type DrawContext } from './palette'
+import { drawSelection, roundedRect, type DrawContext, type DrawLayer } from './palette'
+
+export type { DrawLayer }
 
 export interface SceneOverlay {
   hoverSlot?: { deviceUid: string; slotId: string } | null
@@ -18,29 +20,28 @@ export function wasteRect(width: number, height: number): { x: number; y: number
 }
 
 function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const bg = ctx.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#16242e')
-  bg.addColorStop(1, '#101c24')
+  // 浅色台面径向渐变（visual-style §3）：不要用纯白，否则无色液体看不出液面
+  const bg = ctx.createRadialGradient(w / 2, h * 0.48, 40, w / 2, h * 0.48, Math.max(w, h) * 0.72)
+  bg.addColorStop(0, '#F4F6F9')
+  bg.addColorStop(1, '#EAEEF3')
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, w, h)
 
-  ctx.strokeStyle = 'rgba(150, 190, 215, 0.055)'
+  // 金属拉丝：每 3 px 一条极淡横线
+  ctx.strokeStyle = 'rgba(205, 213, 223, 0.28)'
   ctx.lineWidth = 1
-  for (let x = 0; x <= w; x += 28) {
-    ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); ctx.stroke()
-  }
-  for (let y = 0; y <= h; y += 28) {
+  for (let y = 0; y <= h; y += 3) {
     ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke()
   }
 
-  ctx.strokeStyle = 'rgba(160, 205, 230, 0.11)'
-  ctx.lineWidth = 2
-  ctx.strokeRect(14, 14, w - 28, h - 28)
+  ctx.strokeStyle = '#CDD5DF'
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(10, 10, w - 20, h - 20)
 
-  ctx.fillStyle = 'rgba(180, 215, 235, 0.28)'
+  ctx.fillStyle = 'rgba(108, 120, 137, 0.75)'
   ctx.font = '11px system-ui, sans-serif'
   ctx.textAlign = 'left'
-  ctx.fillText('实验台面 · 拖入器材开始', 26, 36)
+  ctx.fillText('实验台面 · 拖入器材开始', 22, 32)
 }
 
 function isDeviceRunning(state: LabState, uid: string, _time: number): boolean {
@@ -66,15 +67,15 @@ function isDeviceRunning(state: LabState, uid: string, _time: number): boolean {
 function drawWaste(ctx: CanvasRenderingContext2D, width: number, height: number) {
   const rect = wasteRect(width, height)
   ctx.save()
-  ctx.fillStyle = 'rgba(214, 120, 120, 0.06)'
-  ctx.strokeStyle = 'rgba(214, 120, 120, 0.42)'
+  ctx.fillStyle = 'rgba(214, 69, 69, 0.06)'
+  ctx.strokeStyle = 'rgba(214, 69, 69, 0.55)'
   ctx.setLineDash([6, 5])
   ctx.lineWidth = 1.2
   roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 8)
   ctx.fill()
   ctx.stroke()
   ctx.setLineDash([])
-  ctx.fillStyle = 'rgba(235, 160, 160, 0.72)'
+  ctx.fillStyle = '#D64545'
   ctx.font = '11px system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText('弃去区', rect.x + rect.w / 2, rect.y + rect.h / 2 + 4)
@@ -88,11 +89,12 @@ function drawLabelTag(ctx: CanvasRenderingContext2D, instance: LabState['instanc
   ctx.font = '10px system-ui, sans-serif'
   const width = Math.min(96, Math.max(34, ctx.measureText(text).width + 12))
   const left = x + bounds.w / 2 - width / 2
-  const top = y - 18
-  ctx.fillStyle = instance.labelColor ?? 'rgba(246, 250, 252, 0.92)'
+  // 封口时盖子向上突出，标签再上移避免与盖重叠（TC-VIS-009）
+  const top = y - 18 - (instance.capped ? 10 : 0)
+  ctx.fillStyle = instance.labelColor ?? 'rgba(255, 255, 255, 0.95)'
   roundedRect(ctx, left, top, width, 17, 4)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(90, 110, 125, 0.45)'
+  ctx.strokeStyle = 'rgba(90, 110, 125, 0.55)'
   ctx.lineWidth = 1
   ctx.stroke()
   ctx.fillStyle = '#253039'
@@ -105,8 +107,9 @@ function drawDock(ctx: CanvasRenderingContext2D, width: number, height: number, 
   const shelf = dockShelf(width, height)
   if (shelf.w <= 0) return
   ctx.save()
-  ctx.fillStyle = 'rgba(20, 38, 48, 0.72)'
-  ctx.strokeStyle = 'rgba(140, 185, 210, 0.22)'
+  // 浅色台面上的取用点置物架（S4-01 浅色化补遗）
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+  ctx.strokeStyle = '#CDD5DF'
   ctx.lineWidth = 1
   roundedRect(ctx, shelf.x, shelf.y, shelf.w, shelf.h, 10)
   ctx.fill()
@@ -114,48 +117,49 @@ function drawDock(ctx: CanvasRenderingContext2D, width: number, height: number, 
 
   for (const item of dockLayout(width, height)) {
     const active = hover === item.key
-    ctx.fillStyle = active ? 'rgba(94, 196, 255, 0.12)' : 'rgba(255,255,255,0.025)'
+    ctx.fillStyle = active ? '#EAF1FE' : '#F6F8FA'
     roundedRect(ctx, item.x, item.y, item.w, item.h, 6)
     ctx.fill()
     if (active) {
-      ctx.strokeStyle = 'rgba(94, 196, 255, 0.7)'
+      ctx.strokeStyle = '#2F6FED'
+      ctx.lineWidth = 1.2
       ctx.stroke()
     }
     ctx.save()
     ctx.translate(item.x, item.y)
     if (item.key === 'tip') {
-      ctx.fillStyle = '#5b7589'; roundedRect(ctx, 5, 4, 68, 38, 4); ctx.fill()
-      ctx.fillStyle = '#3f5668'; roundedRect(ctx, 8, 8, 62, 30, 3); ctx.fill()
-      ctx.fillStyle = '#d6e7f0'
+      ctx.fillStyle = '#9AAAB8'; roundedRect(ctx, 5, 4, 68, 38, 4); ctx.fill()
+      ctx.fillStyle = '#C9D2DC'; roundedRect(ctx, 8, 8, 62, 30, 3); ctx.fill()
+      ctx.fillStyle = '#4A5563'
       for (let row = 0; row < 3; row += 1) {
         for (let col = 0; col < 7; col += 1) {
           ctx.beginPath(); ctx.arc(15 + col * 8, 15 + row * 8, 2.1, 0, Math.PI * 2); ctx.fill()
         }
       }
     } else if (item.key === 'serological') {
-      ctx.fillStyle = '#536d80'; roundedRect(ctx, 6, 5, 74, 36, 4); ctx.fill()
-      ctx.fillStyle = '#2f4553'; roundedRect(ctx, 9, 8, 68, 30, 3); ctx.fill()
+      ctx.fillStyle = '#9AAAB8'; roundedRect(ctx, 6, 5, 74, 36, 4); ctx.fill()
+      ctx.fillStyle = '#E8EDF2'; roundedRect(ctx, 9, 8, 68, 30, 3); ctx.fill()
       for (let index = 0; index < 3; index += 1) {
         const x = 20 + index * 22
-        ctx.fillStyle = 'rgba(210, 232, 246, .55)'
+        ctx.fillStyle = '#6C7889'
         roundedRect(ctx, x, 11, 6, 24, 2); ctx.fill()
         ctx.beginPath(); ctx.arc(x + 3, 11, 5, 0, Math.PI * 2); ctx.fill()
       }
     } else if (item.key === 'syringe') {
-      ctx.fillStyle = '#394f5e'; roundedRect(ctx, 4, 4, 56, 38, 5); ctx.fill()
-      ctx.fillStyle = 'rgba(210, 232, 246, .28)'; roundedRect(ctx, 12, 10, 40, 18, 3); ctx.fill()
-      ctx.fillStyle = '#cfdfe9'; roundedRect(ctx, 15, 12, 5, 14, 2); ctx.fill()
-      ctx.fillStyle = 'rgba(210, 232, 246, .8)'; roundedRect(ctx, 50, 18, 10, 3, 1); ctx.fill()
+      ctx.fillStyle = '#9AAAB8'; roundedRect(ctx, 4, 4, 56, 38, 5); ctx.fill()
+      ctx.fillStyle = '#E8EDF2'; roundedRect(ctx, 12, 10, 40, 18, 3); ctx.fill()
+      ctx.fillStyle = '#6C7889'; roundedRect(ctx, 15, 12, 5, 14, 2); ctx.fill()
+      ctx.fillStyle = '#4A5563'; roundedRect(ctx, 50, 18, 10, 3, 1); ctx.fill()
     } else {
-      ctx.fillStyle = '#5a7a68'; roundedRect(ctx, 5, 5, 58, 36, 4); ctx.fill()
-      ctx.fillStyle = '#35513f'; roundedRect(ctx, 8, 8, 52, 30, 3); ctx.fill()
-      ctx.fillStyle = 'rgba(127, 227, 192, .6)'
+      ctx.fillStyle = '#9AAAB8'; roundedRect(ctx, 5, 5, 58, 36, 4); ctx.fill()
+      ctx.fillStyle = '#E4F4EC'; roundedRect(ctx, 8, 8, 52, 30, 3); ctx.fill()
+      ctx.fillStyle = '#1E9C6B'
       for (let index = 0; index < 3; index += 1) {
         ctx.beginPath(); ctx.arc(18 + index * 16, 23, 5, 0, Math.PI * 2); ctx.fill()
       }
     }
     ctx.restore()
-    ctx.fillStyle = active ? '#dff1ff' : 'rgba(200, 225, 240, 0.68)'
+    ctx.fillStyle = active ? '#2F6FED' : '#4A5563'
     ctx.font = '10px system-ui, sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(item.label, item.x + item.w / 2, item.y + item.h + 13)
@@ -197,29 +201,37 @@ export function renderLab(
   args: DrawContext & SceneOverlay & {
     dragPreview?: { itemId: string; x: number; y: number }
     movePreview?: { uid: string; x: number; y: number }
+    /** 层序回调：测试用（TC-RENDER-001），生产路径不传。 */
+    onLayer?: (layer: DrawLayer) => void
   },
 ) {
   const { ctx, state, width, height, time, selectedUid, hoverUid, dragPreview, movePreview, index } = args
+  const emit = args.onLayer ?? (() => {})
   ctx.clearRect(0, 0, width, height)
+  emit('background')
   drawBackground(ctx, width, height)
   drawWaste(ctx, width, height)
 
+  // 层序（visual-style §4）：设备 → 容器 → 标签 → 特效 → 提示；同层内按 y（远→近）
   const sorted = [...state.instances].sort((a, b) => {
     const da = ITEM_MAP[a.itemId]?.category === 'equipment' ? 0 : 1
     const db = ITEM_MAP[b.itemId]?.category === 'equipment' ? 0 : 1
-    return da - db
+    return da - db || a.y - b.y
   })
 
+  // 静态槽位轮廓属于设备外观（设备层）；拖拽高亮是交互提示，最后画
   if (index) {
-    for (const instance of state.instances) {
+    for (const instance of sorted) {
+      if (ITEM_MAP[instance.itemId]?.category !== 'equipment') continue
       if (!instance.defId || !index.equipment.has(instance.defId)) continue
       const def = index.equipment.get(instance.defId)!
-      for (const { slot, rect } of slotLayouts(instance, def)) {
-        const active = args.hoverSlot?.deviceUid === instance.uid && args.hoverSlot.slotId === slot.id
+      const active = args.hoverSlot?.deviceUid === instance.uid
+      if (active) continue
+      for (const { rect } of slotLayouts(instance, def)) {
         ctx.save()
-        ctx.strokeStyle = active ? 'rgba(127, 227, 192, 0.95)' : 'rgba(160, 200, 220, 0.28)'
-        ctx.fillStyle = active ? 'rgba(127, 227, 192, 0.16)' : 'rgba(160, 200, 220, 0.04)'
-        ctx.setLineDash(active ? [] : [4, 4])
+        ctx.strokeStyle = 'rgba(108, 120, 137, 0.35)'
+        ctx.fillStyle = 'rgba(108, 120, 137, 0.05)'
+        ctx.setLineDash([4, 4])
         roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 5)
         ctx.fill()
         ctx.stroke()
@@ -228,17 +240,16 @@ export function renderLab(
     }
   }
 
-  const drawOne = (instance: typeof sorted[number], x: number, y: number) => {
+  const drawOne = (instance: typeof sorted[number], x: number, y: number, lift = false) => {
     const def = ITEM_MAP[instance.itemId]
     if (!def) return
+    emit(def.category === 'equipment' ? 'equipment' : 'container')
     drawItem({
-      ctx, instance, x, y,
+      ctx, instance, x, y, time, lift, onLayer: emit,
       selected: selectedUid === instance.uid,
       hovered: hoverUid === instance.uid,
-      time,
       runningDevice: isDeviceRunning(state, instance.uid, time),
     })
-    if (instance.label) drawLabelTag(ctx, instance, x, y)
   }
 
   for (const instance of sorted) {
@@ -246,12 +257,55 @@ export function renderLab(
     drawOne(instance, instance.x, instance.y)
   }
 
+  // 被拖动的物体抬起并画在最上
   if (movePreview) {
     const moved = sorted.find((instance) => instance.uid === movePreview.uid)
-    if (moved) drawOne(moved, movePreview.x, movePreview.y)
+    if (moved) drawOne(moved, movePreview.x, movePreview.y - 4, true)
+  }
+
+  // 标签层：所有贴纸在物体之后统一画
+  emit('label')
+  for (const instance of sorted) {
+    if (!instance.label) continue
+    const isMoved = movePreview?.uid === instance.uid
+    const x = isMoved ? movePreview!.x : instance.x
+    const y = isMoved ? movePreview!.y - 4 : instance.y
+    drawLabelTag(ctx, instance, x, y)
   }
 
   drawDock(ctx, width, height, args.hoverDock)
+
+  // 交互提示层：槽位高亮、选中/悬停框、倾倒提示、拖拽预览
+  emit('hint')
+  if (index) {
+    for (const instance of sorted) {
+      if (ITEM_MAP[instance.itemId]?.category !== 'equipment') continue
+      if (!instance.defId || !index.equipment.has(instance.defId)) continue
+      if (args.hoverSlot?.deviceUid !== instance.uid) continue
+      const def = index.equipment.get(instance.defId)!
+      for (const { slot, rect } of slotLayouts(instance, def)) {
+        const active = args.hoverSlot.slotId === slot.id
+        if (!active) continue
+        ctx.save()
+        ctx.strokeStyle = '#2F6FED'
+        ctx.fillStyle = 'rgba(47, 111, 237, 0.12)'
+        ctx.lineWidth = 1.5
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 5)
+        ctx.fill()
+        ctx.stroke()
+        ctx.restore()
+      }
+    }
+  }
+  for (const instance of sorted) {
+    const isMoved = movePreview?.uid === instance.uid
+    const x = isMoved ? movePreview!.x : instance.x
+    const y = isMoved ? movePreview!.y - 4 : instance.y
+    const bounds = itemBounds(instance)
+    const selected = selectedUid === instance.uid
+    const hovered = hoverUid === instance.uid
+    if (selected || hovered) drawSelection(ctx, x, y, bounds.w, bounds.h, selected, hovered)
+  }
   if (args.pour) drawPourHint(ctx, state, args.pour)
 
   if (dragPreview) {

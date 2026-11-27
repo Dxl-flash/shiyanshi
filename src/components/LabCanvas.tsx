@@ -174,6 +174,9 @@ export function LabCanvas({
       const ctx = canvas.getContext('2d')
       if (ctx && !recordingFlag.active) {
         const rect = canvas.getBoundingClientRect()
+        // 帧耗时采样（TC-PERF-001）：测试端先设 window.__frameTimes = [] 才记录
+        const sample = Boolean((window as unknown as { __frameTimes?: number[] }).__frameTimes)
+        const t0 = sample ? performance.now() : 0
         renderLab({
           ctx,
           state: stateRef.current,
@@ -189,6 +192,11 @@ export function LabCanvas({
           hoverDock,
           pour: pourView ? { sourceUid: pourView.sourceUid, targetUid: pourView.targetUid } : null,
         })
+        if (sample) {
+          const frames = (window as unknown as { __frameTimes: number[] }).__frameTimes
+          frames.push(performance.now() - t0)
+          if (frames.length > 3600) frames.shift()
+        }
       }
       raf = requestAnimationFrame(loop)
     }

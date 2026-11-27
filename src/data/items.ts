@@ -22,6 +22,12 @@ export const ACTION_LABELS: Record<ActionType, string> = {
 
 export const ITEMS: ItemDef[] = [
   {
+    id: 'flask-125', name: '125 mL 三角摇瓶', shortName: '小摇瓶', category: 'consumable',
+    visual: 'flask', color: '#b9d9e8', capacity: 125, capacityUl: 125000, unit: 'mL', defaultVolume: 0,
+    actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
+    desc: '多宁一次性 PETG 摇瓶，适合小体积培养',
+  },
+  {
     id: 'flask-250', name: '250 mL 三角摇瓶', shortName: '摇瓶', category: 'consumable',
     visual: 'flask', color: '#b9d9e8', capacity: 250, capacityUl: 250000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
@@ -32,6 +38,24 @@ export const ITEMS: ItemDef[] = [
     visual: 'flask', color: '#b9d9e8', capacity: 500, capacityUl: 500000, unit: 'mL', defaultVolume: 0,
     actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
     desc: '大容量三角培养瓶',
+  },
+  {
+    id: 'flask-1000', name: '1000 mL 三角摇瓶', shortName: '1L摇瓶', category: 'consumable',
+    visual: 'flask', color: '#b9d9e8', capacity: 1000, capacityUl: 1_000_000, unit: 'mL', defaultVolume: 0,
+    actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
+    desc: '多宁一次性 PETG 摇瓶，中等体积培养',
+  },
+  {
+    id: 'flask-3000', name: '3000 mL 摇瓶', shortName: '3L摇瓶', category: 'consumable',
+    visual: 'flask', color: '#b9d9e8', capacity: 3000, capacityUl: 3_000_000, unit: 'mL', defaultVolume: 0,
+    actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
+    desc: 'Corning 3L Fernbach 摇瓶（瓶身尺寸为近似值）',
+  },
+  {
+    id: 'flask-5000', name: '5000 mL 三角摇瓶', shortName: '5L摇瓶', category: 'consumable',
+    visual: 'flask', color: '#b9d9e8', capacity: 5000, capacityUl: 5_000_000, unit: 'mL', defaultVolume: 0,
+    actions: ['ADD', 'CAP', 'SHAKE', 'INCUBATE', 'MOVE', 'REMOVE', 'OBSERVE'],
+    desc: '多宁 5L 一次性 PETG 摇瓶，带提手',
   },
   {
     id: 'tube-15', name: '15 mL 离心管', shortName: '离心管', category: 'consumable',

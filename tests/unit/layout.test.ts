@@ -14,7 +14,7 @@ describe('设备槽位布局（TC-INT-005～007）', () => {
       expect(rect.x).toBeGreaterThanOrEqual(device.x)
       expect(rect.y).toBeGreaterThanOrEqual(device.y)
       expect(rect.x + rect.w).toBeLessThanOrEqual(device.x + 190)
-      expect(rect.y + rect.h).toBeLessThanOrEqual(device.y + 108)
+      expect(rect.y + rect.h).toBeLessThanOrEqual(device.y + 160)
     }
     for (let i = 0; i < layouts.length; i += 1) {
       for (let j = i + 1; j < layouts.length; j += 1) {

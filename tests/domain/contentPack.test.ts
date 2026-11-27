@@ -10,7 +10,8 @@ describe('第 2 步过渡内容包（TC-API-CP-001～005 的基础）', () => {
 
     const pack = result.pack!
     expect(pack.reagents).toHaveLength(7)
-    expect(pack.containers.filter((item) => item.kind === 'flask')).toHaveLength(2)
+    // spec US-01：器材库有 125/250/500/1000/3000/5000 mL 六种摇瓶（第 4 步补全）
+    expect(pack.containers.filter((item) => item.kind === 'flask')).toHaveLength(6)
     expect(pack.containers.filter((item) => item.stock)).toHaveLength(7)
     expect(pack.equipment.length).toBeGreaterThanOrEqual(7)
     expect(pack.seals).toHaveLength(5)

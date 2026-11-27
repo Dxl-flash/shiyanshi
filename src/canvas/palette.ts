@@ -22,6 +22,11 @@ export function fillRatio(instance: ItemInstance): number {
   return Math.max(0, Math.min(1, instance.volumeUl / capacityUl))
 }
 
+/** 绘制层（visual-style §4），供测试断言顺序（TC-RENDER-001）。 */
+export type DrawLayer =
+  | 'background' | 'equipment' | 'container' | 'liquid'
+  | 'highlight' | 'label' | 'effect' | 'hint'
+
 export interface DrawContext {
   ctx: CanvasRenderingContext2D
   state: LabState
@@ -70,10 +75,35 @@ export function shade(hex: string, amount: number): string {
   return shadeHex(hex, amount)
 }
 
-export function drawSelection(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, active: boolean) {
-  if (!active) return
+/** 统一主光源阴影（visual-style §2：左上方，偏移 (+6,+10)，模糊 8，透明度 0.12）。 */
+export function applyShadow(ctx: CanvasRenderingContext2D, lift = 0) {
+  ctx.shadowColor = `rgba(16, 24, 40, ${0.12 + lift * 0.04})`
+  ctx.shadowBlur = 8 + lift * 4
+  ctx.shadowOffsetX = 6
+  ctx.shadowOffsetY = 10 + lift * 2
+}
+
+export function clearShadow(ctx: CanvasRenderingContext2D) {
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetX = 0
+  ctx.shadowOffsetY = 0
+}
+
+/** 选中：蓝色虚线框 + 柔和外发光；悬停：描边加深，不加发光（visual-style §2）。 */
+export function drawSelection(
+  ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
+  selected: boolean, hovered = false,
+) {
+  if (!selected && !hovered) return
   ctx.save()
-  ctx.strokeStyle = 'rgba(94, 196, 255, 0.95)'
+  if (selected) {
+    ctx.shadowColor = 'rgba(47, 111, 237, 0.35)'
+    ctx.shadowBlur = 10
+    ctx.strokeStyle = '#2F6FED'
+  } else {
+    ctx.strokeStyle = 'rgba(47, 111, 237, 0.55)'
+  }
   ctx.lineWidth = 1.5
   ctx.setLineDash([5, 4])
   roundedRect(ctx, x - 8, y - 8, w + 16, h + 16, 10)

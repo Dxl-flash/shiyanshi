@@ -99,6 +99,22 @@ export default function App() {
         const rect = canvasRef.current?.getBoundingClientRect()
         return rect ? dockLayout(rect.width, rect.height) : []
       },
+      // 视觉基线搭景（S4-08）：直接驱动领域命令，不走 UI 手势。
+      // toolId=legacy-panel 走面板精确输入路径，无量程限制（spec US-18）。
+      addLiquid: (targetUid: string, reagentId: string, ml: number) => labStore.addLiquid({
+        targetUid, sourceKind: 'stock', reagentId, volumeUl: ml * 1000,
+        toolId: 'legacy-panel', freshTool: true,
+      }),
+      toggleSeal: (uid: string, sealId?: string) => labStore.toggleSeal(uid, sealId),
+      label: (uid: string, text: string) => labStore.label(uid, text),
+      loadDevice: (deviceUid: string, containerUid: string, slotId: string) =>
+        labStore.loadDevice(deviceUid, containerUid, slotId),
+      startDevice: (uid: string) => labStore.startDevice(uid),
+      setParam: (uid: string, key: string, value: number) => labStore.setParam(uid, key, value),
+      find: (itemId: string) =>
+        labStore.getSnapshot().instances.find((i) => i.itemId === itemId)?.uid ?? null,
+      findAll: (itemId: string) =>
+        labStore.getSnapshot().instances.filter((i) => i.itemId === itemId).map((i) => i.uid),
     }
   }, [])
 
