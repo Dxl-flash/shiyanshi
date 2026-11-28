@@ -63,10 +63,12 @@ export function LabCanvas({
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hoverUid, setHoverUid] = useState<string | null>(null)
   const [dragPreview, setDragPreview] = useState<{ itemId: string; x: number; y: number } | null>(null)
-  const [movePreview, setMovePreview] = useState<{ uid: string; x: number; y: number } | null>(null)
-  const [hoverSlot, setHoverSlot] = useState<{ deviceUid: string; slotId: string } | null>(null)
   const [hoverDock, setHoverDock] = useState<DockKey | null>(null)
   const [pourView, setPourView] = useState<PourState | null>(null)
+  // 拖动预览与槽位高亮是纯画布视图（不进 JSX）：用 ref 每帧喂给渲染循环，
+  // mousemove 时不触发 React 重渲染（重渲染本身也会加剧拖动卡顿）。
+  const movePreviewRef = useRef<{ uid: string; x: number; y: number } | null>(null)
+  const hoverSlotRef = useRef<{ deviceUid: string; slotId: string } | null>(null)
   const draggingRef = useRef<{
     uid: string; dx: number; dy: number; startX: number; startY: number; moved: boolean
   } | null>(null)
@@ -77,22 +79,27 @@ export function LabCanvas({
   const selectedRef = useRef(selectedUid)
   const hoverRef = useRef(hoverUid)
   const previewRef = useRef(dragPreview)
-  const movePreviewRef = useRef(movePreview)
   const timeRef = useRef(playheadTime)
   const readOnlyRef = useRef(readOnly)
+  // 渲染循环专用 ref：effect 只挂载一次，这些高频变化的值不进依赖数组，
+  // 否则每次 mousemove 都重跑 effect → resize 重设 canvas.width → 清屏闪烁。
+  const indexRef = useRef(index)
+  const hoverDockRef = useRef(hoverDock)
+  const pourViewRef = useRef(pourView)
 
   stateRef.current = state
   sessionRef.current = session
   selectedRef.current = selectedUid
   hoverRef.current = hoverUid
   previewRef.current = dragPreview
-  movePreviewRef.current = movePreview
   timeRef.current = playheadTime
   readOnlyRef.current = readOnly
+  indexRef.current = index
+  hoverDockRef.current = hoverDock
+  pourViewRef.current = pourView
 
   const updateMovePreview = (next: { uid: string; x: number; y: number } | null) => {
     movePreviewRef.current = next
-    setMovePreview(next)
   }
 
   const canvasSize = () => {
@@ -159,10 +166,15 @@ export function LabCanvas({
     const resize = () => {
       const rect = wrap.getBoundingClientRect()
       const dpr = Math.min(2, window.devicePixelRatio || 1)
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr))
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr))
-      canvas.style.width = `${rect.width}px`
-      canvas.style.height = `${rect.height}px`
+      const w = Math.max(1, Math.floor(rect.width * dpr))
+      const h = Math.max(1, Math.floor(rect.height * dpr))
+      // 重设 canvas.width 会清空画布（闪烁根因）：尺寸没变就不动它。
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+        canvas.style.width = `${rect.width}px`
+        canvas.style.height = `${rect.height}px`
+      }
       const ctx = canvas.getContext('2d')
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
@@ -177,6 +189,8 @@ export function LabCanvas({
         // 帧耗时采样（TC-PERF-001）：测试端先设 window.__frameTimes = [] 才记录
         const sample = Boolean((window as unknown as { __frameTimes?: number[] }).__frameTimes)
         const t0 = sample ? performance.now() : 0
+        // 高频变化的值全部经 ref 读取：effect 依赖只剩挂载条件，拖动时不再重跑。
+        const pour = pourViewRef.current
         renderLab({
           ctx,
           state: stateRef.current,
@@ -187,10 +201,10 @@ export function LabCanvas({
           height: rect.height,
           dragPreview: previewRef.current ?? undefined,
           movePreview: movePreviewRef.current ?? undefined,
-          index,
-          hoverSlot,
-          hoverDock,
-          pour: pourView ? { sourceUid: pourView.sourceUid, targetUid: pourView.targetUid } : null,
+          index: indexRef.current,
+          hoverSlot: hoverSlotRef.current,
+          hoverDock: hoverDockRef.current,
+          pour: pour ? { sourceUid: pour.sourceUid, targetUid: pour.targetUid } : null,
         })
         if (sample) {
           const frames = (window as unknown as { __frameTimes: number[] }).__frameTimes
@@ -205,7 +219,7 @@ export function LabCanvas({
       cancelAnimationFrame(raf)
       observer.disconnect()
     }
-  }, [canvasRef, index, hoverSlot, hoverDock, pourView])
+  }, [canvasRef])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -343,9 +357,9 @@ export function LabCanvas({
         const device = deviceAt(x, y)
         if (device) {
           const slot = nearestSlot(device.instance, device.def, x, y)
-          setHoverSlot(slot ? { deviceUid: device.instance.uid, slotId: slot.slot.id } : null)
+          hoverSlotRef.current = slot ? { deviceUid: device.instance.uid, slotId: slot.slot.id } : null
         } else {
-          setHoverSlot(null)
+          hoverSlotRef.current = null
         }
       }
     }
@@ -356,7 +370,7 @@ export function LabCanvas({
     const preview = movePreviewRef.current
     draggingRef.current = null
     updateMovePreview(null)
-    setHoverSlot(null)
+    hoverSlotRef.current = null
     if (!dragging?.moved || !preview) return
     const item = stateRef.current.instances.find((instance) => instance.uid === dragging.uid)
     if (!item) return
@@ -399,7 +413,7 @@ export function LabCanvas({
   const cancelDrag = () => {
     draggingRef.current = null
     updateMovePreview(null)
-    setHoverSlot(null)
+    hoverSlotRef.current = null
     if (pourRef.current) stopPour(false)
   }
 
@@ -409,7 +423,7 @@ export function LabCanvas({
       if (pourRef.current) stopPour(false)
       draggingRef.current = null
       updateMovePreview(null)
-      setHoverSlot(null)
+      hoverSlotRef.current = null
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
