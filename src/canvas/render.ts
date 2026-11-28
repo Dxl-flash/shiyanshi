@@ -400,9 +400,19 @@ export function renderLab(
   }
 }
 
+/**
+ * 命中检测：按**绘制层序倒查**（后画的先查），保证「点到的就是看到的」。
+ * 层序与 renderLab 一致：设备在下、容器在上，同层按 y（远→近）——
+ * 数组倒序在「容器先入数组、设备后入数组」时会先查到被容器盖住的设备。
+ */
 export function hitTest(state: LabState, x: number, y: number, index?: ContentPackIndex): string | null {
-  for (let i = state.instances.length - 1; i >= 0; i -= 1) {
-    const item = state.instances[i]
+  const drawOrder = [...state.instances].sort((a, b) => {
+    const da = ITEM_MAP[a.itemId]?.category === 'equipment' ? 0 : 1
+    const db = ITEM_MAP[b.itemId]?.category === 'equipment' ? 0 : 1
+    return da - db || a.y - b.y
+  })
+  for (let i = drawOrder.length - 1; i >= 0; i -= 1) {
+    const item = drawOrder[i]
     const def = ITEM_MAP[item.itemId]
     if (!def) continue
     const box = instanceBounds(state, index, item)
