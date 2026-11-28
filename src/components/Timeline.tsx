@@ -75,10 +75,13 @@ export function Timeline({ readOnly, onReplayView, onAddWait }: Props) {
                 className={classes.join(' ')}
                 onClick={() => { if (!readOnly) { setPlaying(false); labStore.seek(step.step) } }}
                 onMouseEnter={() => { if (!readOnly && step.actionId) setMenuStep(step.step) }}
-                title={`${step.label}${step.deleted ? ' · 已删除' : ''}${step.invalid ? ' · 已失效' : ''}`}
+                title={`${step.label}${step.deleted ? ' · 已删除' : ''}${step.invalid ? ' · 已失效' : ''}${step.matchedRuleNames.length > 0 ? ` · 命中规则：${step.matchedRuleNames.join('、')}` : ''}`}
               >
                 <span className="step-num">{step.step}</span>
                 <span className="step-label">{step.label}</span>
+                {step.matchedRuleNames.length > 0 && (
+                  <span className="step-flag rule" title={step.matchedRuleNames.join('、')}>规则</span>
+                )}
                 {step.deleted && <span className="step-flag">已删除</span>}
                 {step.invalid && <span className="step-flag warn">已失效</span>}
               </button>

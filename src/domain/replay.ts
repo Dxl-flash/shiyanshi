@@ -10,6 +10,7 @@ import type {
 import { containerDefOf, equipmentDefOf, findFreeSpot, findInstance, isContainer, isEquipment, replaceInstance } from './state'
 import { approxEqual } from './units'
 import { containerPositionInSlot, slotLayouts } from './layout'
+import { applyRuleSet, EMPTY_RULE_SET, type RuleSet, type VisualEffectRequest } from './rules'
 
 /**
  * 动作重放（BR-10、BR-15）。
@@ -386,16 +387,29 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
   }
 }
 
+/** 视觉表现 + 所属步骤下标（0-based），供 store 按「当前步」决定播放起点。 */
+export interface VisualEffectWithStep extends VisualEffectRequest {
+  step: number
+}
+
 export interface ReplayResult {
   state: DomainState
   invalidActionIds: string[]
+  visualEffects: VisualEffectWithStep[]
 }
 
+/**
+ * 重放到第 upto 步（含规则，spec 7.2：回放时按当前规则文件重算）。
+ * - 匹配用动作执行前状态；状态类表现写入重放状态。
+ * - matchedRuleIds 随重放写回动作（删中间步后时间线标注同步更新）。
+ * - 纯视觉表现收集返回，不进存档（BR-19）。
+ */
 export function replay(
   actions: Action[],
   upto: number,
   index: ContentPackIndex,
   config: RuntimeConfig,
+  ruleSet: RuleSet = EMPTY_RULE_SET,
 ): ReplayResult {
   const limit = Math.max(0, Math.min(upto, actions.length))
   let state: DomainState = {
@@ -406,17 +420,31 @@ export function replay(
     invalidActionIds: [],
   }
   const invalidActionIds: string[] = []
+  const visualEffects: VisualEffectWithStep[] = []
+  const nextActions = [...actions]
 
   for (let step = 0; step < limit; step += 1) {
-    const action = actions[step]
+    const action = nextActions[step]
     if (action.deleted) continue
+    const preState = state
     const result = applyAction(state, action, index)
     state = result.state
-    if (result.invalid) invalidActionIds.push(action.id)
+    if (result.invalid) {
+      invalidActionIds.push(action.id)
+      continue
+    }
+    const ruled = applyRuleSet(action, result.state, index, ruleSet, preState)
+    state = ruled.state
+    if (ruled.matchedRuleIds.join('\u0000') !== action.matchedRuleIds.join('\u0000')) {
+      nextActions[step] = { ...action, matchedRuleIds: ruled.matchedRuleIds }
+    }
+    for (const effect of ruled.visualEffects) {
+      visualEffects.push({ ...effect, step })
+    }
   }
 
-  state = { ...state, actions, cursor: limit, invalidActionIds }
-  return { state, invalidActionIds }
+  state = { ...state, actions: nextActions, cursor: limit, invalidActionIds }
+  return { state, invalidActionIds, visualEffects }
 }
 
 /** 把一条新动作追加到状态上（不负责截断未来动作，由 store 负责）。 */

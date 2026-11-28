@@ -25,8 +25,11 @@
 |---|---|
 | 开发时 | `public/rules/rules.json` |
 | 部署后 | 站点根目录 `rules/rules.json` |
+| 可运行示例（复制即用） | `docs/rules/example-rules.json` |
 
 改完保存 → 刷新页面 → 做那一步操作 → 看表现。**不需要重新构建**；线上替换文件本身算一次上传。
+
+> 仓库里的 `public/rules/rules.json` 默认保持**空规则集**（防止把演示规则带到真实站点）。要试示例，把 `docs/rules/example-rules.json` 的内容整份复制进 `public/rules/rules.json` 再刷新。
 
 整个文件只有一个规则集版本号，写在开头：
 
@@ -203,6 +206,8 @@
 ---
 
 ## 10. 示例一：甲加入含乙的液体
+
+> 完整可运行文件见 `docs/rules/example-rules.json`（使用内容包真实试剂 id：`ampicillin`、`lb-broth`、`water`）。
 
 ```json
 {

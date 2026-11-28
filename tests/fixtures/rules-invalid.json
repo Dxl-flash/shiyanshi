@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "ruleSetVersion": "fixture-invalid-1",
+  "rules": [
+    {
+      "id": "bad-operation",
+      "name": "坏操作类型",
+      "trigger": { "operation": "teleport", "target": {} },
+      "effects": [{ "type": "noChange" }]
+    },
+    {
+      "id": "bad-effect-params",
+      "name": "坏表现参数",
+      "trigger": { "operation": "open", "target": {} },
+      "effects": [{ "type": "colorChange", "color": "red" }]
+    },
+    {
+      "id": "unknown-effect-type",
+      "name": "未知表现",
+      "trigger": { "operation": "open", "target": {} },
+      "effects": [{ "type": "rainbow" }]
+    },
+    {
+      "id": "missing-reagent",
+      "name": "引用不存在的试剂",
+      "trigger": {
+        "operation": "addLiquid",
+        "added": { "kind": "reagent", "reagentId": "not-a-reagent" },
+        "target": {}
+      },
+      "effects": [{ "type": "noChange" }]
+    },
+    {
+      "id": "good-open-note",
+      "name": "仍然有效的好规则",
+      "trigger": { "operation": "open", "target": {} },
+      "effects": [
+        { "type": "noChange" },
+        { "type": "text", "text": "开盖", "durationSec": 2 }
+      ]
+    }
+  ]
+}

@@ -8,8 +8,14 @@ import { setCurrentIndex } from '../data/currentIndex'
 import { applyCatalog } from '../data/catalog'
 import { withCustomReagents } from '../domain/customReagents'
 import { executeCommand } from '../domain/commands'
-import { replay } from '../domain/replay'
-import { EMPTY_RULE_SET, loadRuleSetFromUrl, type RuleSet } from '../domain/rules'
+import { replay, type VisualEffectWithStep } from '../domain/replay'
+import {
+  EMPTY_RULE_SET,
+  loadRuleSetFromUrl,
+  validateRuleReagents,
+  type RuleSet,
+} from '../domain/rules'
+import { clearAllEffects, startEffect } from '../canvas/effects'
 import { legacyItemIdForDef, resolveLegacyItemId } from '../domain/contentPack'
 import { createArchive, emptyArchive, parseArchive, serializeArchive, type ArchiveV2 } from '../domain/archive'
 import { migrateV1ToV2 } from '../domain/migrate'
@@ -47,6 +53,8 @@ export interface TimelineStep {
   deleted: boolean
   invalid: boolean
   matchedRuleIds: string[]
+  /** 命中规则的展示名（时间线标注，spec 6.6）。 */
+  matchedRuleNames: string[]
 }
 
 type OpSnapshot = { actions: Action[]; cursor: number }
@@ -73,6 +81,9 @@ export class LabStore {
   private actions: Action[] = []
   private cursor = 0
   private config: RuntimeConfig = { ...DEFAULT_CONFIG }
+  /** 规则文件原文（未按试剂表过滤）；换存档/改自定义试剂后重校验（D-63）。 */
+  private rawRuleSet: RuleSet = EMPTY_RULE_SET
+  /** 当前生效的规则集 = rawRuleSet 按「内容包 + 自定义试剂」过滤后。 */
   private ruleSet: RuleSet = EMPTY_RULE_SET
   private domainState: DomainState
   private viewState: LabState
@@ -94,7 +105,7 @@ export class LabStore {
       this.archive = emptyArchive(this.index.pack)
       this.actions = []
       this.cursor = 0
-      this.domainState = replay([], 0, this.index, this.config).state
+      this.domainState = replay([], 0, this.index, this.config, this.ruleSet).state
       this.viewState = this.toViewState(this.domainState)
       return
     }
@@ -106,12 +117,11 @@ export class LabStore {
     this.actions = this.archive.actions
     this.cursor = this.archive.cursor
     this.config = this.archive.config
-    if (this.archive.ruleSetVersion !== 'none') {
-      this.ruleSet = { ...EMPTY_RULE_SET, ruleSetVersion: this.archive.ruleSetVersion }
-    }
     this.syncCustomIndex()
-    this.domainState = replay(this.actions, this.cursor, this.index, this.config).state
+    this.revalidateRules()
+    this.domainState = replay(this.actions, this.cursor, this.index, this.config, this.ruleSet).state
     this.viewState = this.toViewState(this.domainState)
+    this.rebuildVisualEffects()
   }
 
   /** 追加启动提示（不覆盖已有提示）。 */
@@ -164,14 +174,14 @@ export class LabStore {
     if (this.archive.actions.length === 0 && this.globalConfig) {
       this.config = { ...this.globalConfig }
     }
-    this.ruleSet = this.archive.ruleSetVersion !== 'none'
-      ? { ...EMPTY_RULE_SET, ruleSetVersion: this.archive.ruleSetVersion }
-      : EMPTY_RULE_SET
+    this.ruleSet = this.rawRuleSet
     this.opLog = []
     this.redoLog = []
     this.syncCustomIndex()
-    this.domainState = replay(this.actions, this.cursor, this.index, this.config).state
+    this.revalidateRules()
+    this.domainState = replay(this.actions, this.cursor, this.index, this.config, this.ruleSet).state
     this.viewState = this.toViewState(this.domainState)
+    this.rebuildVisualEffects()
     this.notify()
   }
 
@@ -229,6 +239,7 @@ export class LabStore {
       : [...this.archive.customReagents, reagent]
     this.archive = { ...this.archive, customReagents: customs }
     this.syncCustomIndex()
+    this.revalidateRules()
     this.recompute()
     return { ok: true, message: existing ? '已更新自定义试剂' : '已新建自定义试剂' }
   }
@@ -242,6 +253,7 @@ export class LabStore {
       customReagents: this.archive.customReagents.filter((item) => item.id !== id),
     }
     this.syncCustomIndex()
+    this.revalidateRules()
     this.recompute()
     return { ok: true, message: `已删除自定义试剂「${target.name}」` }
   }
@@ -301,10 +313,50 @@ export class LabStore {
     }
   }
 
+  /**
+   * D-63：按「内容包 + 当前存档自定义试剂」重过滤规则。
+   * 两边都不存在的试剂 → 跳过该条并提示（E-009）。
+   */
+  private revalidateRules(): void {
+    const known = new Set<string>(this.index.reagents.keys())
+    for (const reagent of this.archive.customReagents) known.add(reagent.id)
+    const { ruleSet, errors } = validateRuleReagents(this.rawRuleSet, known)
+    this.ruleSet = ruleSet
+    if (errors.length > 0) this.appendNotice(errors.join('；'))
+  }
+
+  /**
+   * 按当前 cursor 重建纯视觉表现（spec 7.4：回放重算，不进存档）。
+   * 当前步从 now 起播；更早步骤的限时表现视为已播完，持续型保留。
+   */
+  private rebuildVisualEffects(effects?: VisualEffectWithStep[]): void {
+    clearAllEffects()
+    const list = effects ?? replay(
+      this.actions,
+      this.cursor,
+      this.index,
+      this.config,
+      this.ruleSet,
+    ).visualEffects
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const currentStep = this.cursor - 1
+    for (const item of list) {
+      const durationSec = item.spec.durationSec ?? 0
+      let start = now
+      if (durationSec > 0 && item.step < currentStep) {
+        start = now - durationSec * 1000 - 1
+      }
+      startEffect(item.uid, item.spec, start)
+    }
+  }
+
   private recompute() {
-    const result = replay(this.actions, this.cursor, this.index, this.config)
+    const result = replay(this.actions, this.cursor, this.index, this.config, this.ruleSet)
+    // matchedRuleIds 随重放写回（删中间步后时间线标注同步更新）。
+    this.actions = result.state.actions
     this.domainState = result.state
     this.viewState = this.toViewState(this.domainState)
+    this.rebuildVisualEffects(result.visualEffects)
     this.syncArchive()
     this.notify()
   }
@@ -312,7 +364,7 @@ export class LabStore {
   private dispatch(command: Command): CommandResult {
     // 只把光标之前的动作交给命令层；撤销后又做新操作时，未来动作会被截断。
     const prefix = this.actions.slice(0, this.cursor)
-    const prefixState = replay(prefix, prefix.length, this.index, this.config).state
+    const prefixState = replay(prefix, prefix.length, this.index, this.config, this.ruleSet).state
     const result = executeCommand(prefixState, command, this.index, this.ruleSet)
     if (!result.ok) {
       this.pendingNotice = result.rejection?.message ?? '操作被拒绝'
@@ -322,6 +374,11 @@ export class LabStore {
     this.cursor = this.actions.length
     this.domainState = result.state
     this.viewState = this.toViewState(result.state)
+    // 当前步视觉表现立即开播；更早的持续型仍在 effects 表里（未 clear）。
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    for (const item of result.visualEffects ?? []) {
+      startEffect(item.uid, item.spec, now)
+    }
     this.opLog.push({ kind: 'action' })
     this.redoLog = []
     this.syncArchive()
@@ -533,12 +590,21 @@ export class LabStore {
   }
 
   invalidActionIds(): string[] {
-    return replay(this.actions, this.actions.length, this.index, this.config).invalidActionIds
+    return replay(this.actions, this.actions.length, this.index, this.config, this.ruleSet).invalidActionIds
   }
 
   timelineSteps(): TimelineStep[] {
     const invalid = new Set(this.invalidActionIds())
-    const steps: TimelineStep[] = [{ step: 0, actionId: null, label: '初始状态', deleted: false, invalid: false, matchedRuleIds: [] }]
+    const nameOf = (id: string): string => this.ruleSet.rules.find((rule) => rule.id === id)?.name ?? id
+    const steps: TimelineStep[] = [{
+      step: 0,
+      actionId: null,
+      label: '初始状态',
+      deleted: false,
+      invalid: false,
+      matchedRuleIds: [],
+      matchedRuleNames: [],
+    }]
     this.actions.forEach((action, index) => {
       steps.push({
         step: index + 1,
@@ -547,6 +613,7 @@ export class LabStore {
         deleted: action.deleted,
         invalid: invalid.has(action.id),
         matchedRuleIds: action.matchedRuleIds,
+        matchedRuleNames: action.matchedRuleIds.map(nameOf),
       })
     })
     return steps
@@ -577,12 +644,12 @@ export class LabStore {
   }
 
   instancesAt(step: number): ItemInstance[] {
-    const state = replay(this.actions, step, this.index, this.config).state
+    const state = replay(this.actions, step, this.index, this.config, this.ruleSet).state
     return state.instances.map((instance) => this.toViewInstance(instance))
   }
 
   stateAt(step: number): LabState {
-    const state = replay(this.actions, step, this.index, this.config).state
+    const state = replay(this.actions, step, this.index, this.config, this.ruleSet).state
     return {
       instances: state.instances.map((instance) => this.toViewInstance(instance)),
       actions: this.actions,
@@ -705,6 +772,7 @@ export class LabStore {
     this.opLog = []
     this.redoLog = []
     this.syncCustomIndex()
+    this.revalidateRules()
     this.recompute()
   }
 
@@ -712,11 +780,13 @@ export class LabStore {
   async loadRulesFromUrl(url = '/rules/rules.json') {
     const result = await loadRuleSetFromUrl(url)
     const previousVersion = this.archive.ruleSetVersion
-    this.ruleSet = result.ruleSet
-    if (result.errors.length > 0) this.pendingNotice = result.errors.join('；')
+    this.rawRuleSet = result.ruleSet
+    this.revalidateRules()
+    const notices: string[] = [...result.errors]
     if (previousVersion !== 'none' && previousVersion !== result.ruleSet.ruleSetVersion) {
-      this.pendingNotice = `存档使用的规则集版本是 ${previousVersion}，当前规则集是 ${result.ruleSet.ruleSetVersion}`
+      notices.push(`存档使用的规则集版本是 ${previousVersion}，当前规则集是 ${result.ruleSet.ruleSetVersion}`)
     }
+    if (notices.length > 0) this.pendingNotice = notices.join('；')
     this.recompute()
   }
 

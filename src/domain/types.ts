@@ -421,6 +421,8 @@ export interface CommandResult {
   transferredUl?: number
   /** 因容量不足留在工具里、没有进入目标的体积。 */
   remainingUl?: number
+  /** 本步命中的纯视觉表现（BR-19：不进存档，由 store 写入 effects）。 */
+  visualEffects?: Array<{ uid: string; spec: import('../canvas/effects').EffectSpec }>
 }
 
 export interface DomainEvent {

@@ -319,6 +319,7 @@ input[type=color] { width: 42px; height: 28px; padding: 2px; background: #fff; b
   background: #EEF1F5; color: var(--muted);
 }
 .step-flag.warn { color: var(--amber); background: var(--amber-soft); }
+.step-flag.rule { color: #2f6fed; background: #e8f0fe; }
 .step-menu {
   position: absolute; left: 0; top: calc(100% + 4px); z-index: 40;
   display: flex; flex-direction: column; min-width: 118px; padding: 4px;

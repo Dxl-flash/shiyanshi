@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "ruleSetVersion": "fixture-demo-1",
+  "rules": [
+    {
+      "id": "demo-a-into-b",
+      "name": "甲加入含乙的液体",
+      "enabled": true,
+      "trigger": {
+        "operation": "addLiquid",
+        "added": { "kind": "reagent", "reagentId": "ampicillin" },
+        "target": { "allOf": ["lb-broth"] }
+      },
+      "effects": [
+        { "type": "colorChange", "color": "#d64545", "durationSec": 0 },
+        { "type": "text", "text": "甲与乙接触", "durationSec": 4 }
+      ]
+    },
+    {
+      "id": "demo-water-note",
+      "name": "加水无变化提示",
+      "enabled": true,
+      "trigger": {
+        "operation": "addLiquid",
+        "added": { "kind": "reagent", "reagentId": "water" },
+        "target": { "allOf": [] }
+      },
+      "effects": [
+        { "type": "noChange" },
+        { "type": "text", "text": "加入蒸馏水", "durationSec": 3 }
+      ]
+    }
+  ]
+}

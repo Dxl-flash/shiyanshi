@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "ruleSetVersion": "2026.11.29.example.1",
+  "rules": [
+    {
+      "id": "demo-amp-into-lb",
+      "name": "示例：氨苄加入 LB（假想，非真实反应）",
+      "enabled": true,
+      "trigger": {
+        "operation": "addLiquid",
+        "added": { "kind": "reagent", "reagentId": "ampicillin" },
+        "target": { "allOf": ["lb-broth"] }
+      },
+      "effects": [
+        { "type": "colorChange", "color": "#d64545", "durationSec": 2 },
+        { "type": "bubbles", "intensity": "medium", "durationSec": 5 },
+        { "type": "text", "text": "示例规则：氨苄接触 LB（假想演示）", "durationSec": 4 }
+      ]
+    },
+    {
+      "id": "demo-water-note",
+      "name": "示例：加水提示（无变化）",
+      "enabled": true,
+      "trigger": {
+        "operation": "addLiquid",
+        "added": { "kind": "reagent", "reagentId": "water" },
+        "target": { "allOf": [] }
+      },
+      "effects": [
+        { "type": "noChange" },
+        { "type": "text", "text": "加入无菌蒸馏水", "durationSec": 3 }
+      ]
+    }
+  ]
+}

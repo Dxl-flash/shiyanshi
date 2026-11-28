@@ -40,7 +40,8 @@ function finish(
   if (appended.invalid) {
     return rejected(state, 'BR-15', appended.reason ?? '步骤无法执行', warnings)
   }
-  const ruled = applyRuleSet(action, appended.state, index, ruleSet)
+  // 匹配用执行前状态（state）；状态类表现写回执行后状态（appended.state）。
+  const ruled = applyRuleSet(action, appended.state, index, ruleSet, state)
   const finalAction: Action = { ...action, matchedRuleIds: ruled.matchedRuleIds }
   const finalActions = ruled.state.actions.map((item, position) => (
     position === ruled.state.actions.length - 1 ? finalAction : item
@@ -53,6 +54,7 @@ function finish(
     warnings,
     transferredUl,
     remainingUl,
+    visualEffects: ruled.visualEffects,
   }
 }
 

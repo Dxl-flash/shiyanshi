@@ -11,6 +11,7 @@ import { StepDialogs, type DialogState } from './components/StepDialogs'
 import { labStore, useLabState, type StoreFeedback } from './engine/store'
 import { itemBounds } from './canvas/drawItems'
 import { dockLayout, type DockKey } from './canvas/dock'
+import { colorChangeState, textState } from './canvas/effects'
 import { ITEM_MAP } from './data/items'
 import { mixHexColors } from './domain/color'
 import type { ItemInstance } from './types'
@@ -114,6 +115,11 @@ export default function App() {
         labStore.getSnapshot().instances.find((i) => i.itemId === itemId)?.uid ?? null,
       findAll: (itemId: string) =>
         labStore.getSnapshot().instances.filter((i) => i.itemId === itemId).map((i) => i.uid),
+      // 规则验收（剧本四 / TC-E2E-004）：读视觉表现、删除/恢复步骤。
+      colorOf: (uid: string) => colorChangeState(uid, performance.now()),
+      textOf: (uid: string) => textState(uid, performance.now()),
+      deleteStep: (id: string) => labStore.deleteStep(id),
+      restoreStep: (id: string) => labStore.restoreStep(id),
     }
   }, [])
 

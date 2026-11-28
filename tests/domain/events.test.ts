@@ -45,3 +45,31 @@ describe('事件总线骨架（S2-09）', () => {
     expect(events[0].type).toBe('liquidWasted')
   })
 })
+
+describe('7 种可触发操作都发出事件（S6-01）', () => {
+  const base = {
+    id: 'act-x',
+    note: '',
+    deleted: false,
+    matchedRuleIds: [] as string[],
+  }
+
+  const cases: Array<{ label: string; action: Action; type: string }> = [
+    { label: 'addLiquid', action: { ...base, type: 'ADD_LIQUID', targetUid: 't1', payload: { sourceKind: 'stock' as const, reagentId: 'lb-broth', volumeUl: 100, toolId: 'legacy-panel', freshTool: false } }, type: 'liquidAdded' },
+    { label: 'pour', action: { ...base, type: 'POUR', targetUid: 't1', payload: { sourceUid: 's1', volumeUl: 100 } }, type: 'poured' },
+    { label: 'open', action: { ...base, type: 'OPEN', targetUid: 't1', payload: {} }, type: 'opened' },
+    { label: 'close', action: { ...base, type: 'CLOSE', targetUid: 't1', payload: { sealId: 'screw-cap' } }, type: 'closed' },
+    { label: 'loadDevice', action: { ...base, type: 'LOAD_DEVICE', targetUid: 'dev1', payload: { containerUid: 'c1', slotId: 'slot-0' } }, type: 'deviceLoaded' },
+    { label: 'startDevice', action: { ...base, type: 'START_DEVICE', targetUid: 'dev1', payload: {} }, type: 'deviceStarted' },
+    { label: 'discard', action: { ...base, type: 'DISCARD', targetUid: 't1', payload: {} }, type: 'discarded' },
+  ]
+
+  for (const { label, action, type } of cases) {
+    it(`${label} → ${type}，引用动作 id`, () => {
+      const events = eventsForAction(action)
+      expect(events).toHaveLength(1)
+      expect(events[0].type).toBe(type)
+      expect(events[0].actionId).toBe('act-x')
+    })
+  }
+})
