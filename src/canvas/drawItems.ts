@@ -2,7 +2,7 @@ import type { ItemInstance } from '../types'
 import { ITEM_MAP } from '../data/items'
 import { mixHexColors } from '../domain/color'
 import { applyShadow, clearShadow, fillRatio, glassGradient, liquidColor, liquidGradient, roundedRect, shade, type DrawLayer } from './palette'
-import { flaskDims, innerDiameterMm, itemSizePx, liquidHeightPx, SCALE } from './geometry'
+import { flaskDims, innerDiameterMm, itemSizePx, liquidHeightPx, SCALE, SHAKER_SCALE } from './geometry'
 import {
   BUBBLE_COUNT,
   PRECIPITATE_AMOUNT,
@@ -713,15 +713,16 @@ function drawWellplate({ ctx, x, y, instance, lift = false }: DrawArgs) {
 
 /** 恒温摇床（S4-05）：浅色外壳 + 深色面板 + 状态灯呼吸 + 平台往复（visual-style §5/§6）。 */
 /**
- * 恒温摇床（S4-08 二次修订）：
+ * 恒温摇床（S4-08 二次修订，第 6 步显示缩小）：
  * - 台面是**一整块**（单一颜色嵌在外壳里），不再分「顶板/前脸」两段拼接；
- * - 底部 48 px 主机条（状态灯 + 面板读数），前排瓶子盖不到；
+ * - 显示比例 SHAKER_SCALE=0.55：摇板区 330 px + 主机条 66 px（真实毫米数据不变）；
  * - 平台往复 = 台面整块左右滑动（露出的窄边是外壳色，不露背景）。
  */
 function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: DrawArgs) {
   const { w, h } = itemSizePx(instance.itemId)
-  const slotAreaH = 450 // 与 layout.ts SLOT_AREA.shaker 一致（真实摇板区 480 mm×SCALE）
-  const hostY = y + slotAreaH // 主机条上沿（真实 90 px 高）
+  const slotAreaH = 600 * SHAKER_SCALE // 与 layout.ts SLOT_AREA.shaker 一致（摇板区 600 mm）
+  const hostH = h - slotAreaH // 主机条 66 px 高
+  const hostY = y + slotAreaH // 主机条上沿
   const rpm = instance.params.rpm ?? 180
   const temp = instance.params.temp ?? 37
   const active = runningDevice && rpm > 0
@@ -749,8 +750,8 @@ function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: 
   ctx.fill()
   ctx.restore()
 
-  // —— 底部主机条（90 px 高，内容垂直居中）：状态灯 + 面板读数并排 ——
-  const hostCenter = hostY + 45
+  // —— 底部主机条（66 px 高，内容垂直居中）：状态灯 + 面板读数并排 ——
+  const hostCenter = hostY + hostH / 2
   // 状态灯（左）：运行中呼吸 1.2 s（visual-style §6）；状态不只靠颜色，配文字
   const breathe = active ? 0.55 + 0.45 * Math.sin((time / 1200) * Math.PI * 2) : 0.35
   ctx.fillStyle = active ? `rgba(30, 156, 107, ${breathe})` : 'rgba(108, 120, 137, 0.4)'

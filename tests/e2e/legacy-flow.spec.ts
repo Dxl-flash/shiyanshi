@@ -49,7 +49,7 @@ test('旧界面：放置 → 加液 → 盖盖 → 等待 → 观察 → 震荡'
   await expect(page.locator('.step-label', { hasText: '观察 · 有气泡' })).toBeVisible()
 
   // 第 3 步起，设备不再用「震荡」按钮，而是把容器拖进槽位后启动。
-  // 摇床为真实尺寸（405×540 px），quickAdd 网格落点会盖住摇瓶，改用 API 放到右侧空位。
+  // 摇床显示尺寸 297×396 px（真实 540×720 mm × 0.55），quickAdd 网格落点可能盖住摇瓶，改用 API 放到右侧空位。
   await page.evaluate(() => (window as unknown as {
     __labTest: { place: (id: string, x: number, y: number) => string }
   }).__labTest.place('shaker', 480, 40))
@@ -58,15 +58,15 @@ test('旧界面：放置 → 加液 → 盖盖 → 等待 → 观察 → 震荡'
   }).__labTest.instances())
   const flask = placed.find((item) => item.itemId === 'flask-250')!
   const shaker = placed.find((item) => item.itemId === 'shaker')!
-  // 槽位 1 中心：x 30mm、y 120mm、230mm 见方 × 0.75 → (+108.75, +176.25)
+  // 槽位 1 中心：x 30mm、y 120mm、230mm 见方 × 0.55 → (+79.75, +129.25)
   await page.mouse.move(box.x + flask.x + 37, box.y + flask.y + 48)
   await page.mouse.down()
-  await page.mouse.move(box.x + shaker.x + 108.75, box.y + shaker.y + 176.25, { steps: 8 })
+  await page.mouse.move(box.x + shaker.x + 79.75, box.y + shaker.y + 129.25, { steps: 8 })
   await page.mouse.up()
   await expect(page.locator('.step-label', { hasText: '装入设备' })).toBeVisible()
 
   // 点主机条（非槽位区）选中摇床，避免点到已装入的摇瓶
-  await page.mouse.click(box.x + shaker.x + 350, box.y + shaker.y + 500)
+  await page.mouse.click(box.x + shaker.x + 148, box.y + shaker.y + 363)
   await expect(page.locator('.selected-name')).toHaveText('恒温摇床')
   await page.getByRole('button', { name: '启动' }).click()
   await expect(page.locator('.step-label', { hasText: '启动设备' })).toBeVisible()

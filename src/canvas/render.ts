@@ -1,7 +1,7 @@
 import type { LabState } from '../types'
 import type { ContentPackIndex } from '../domain/types'
 import { ITEM_MAP } from '../data/items'
-import { slotLayouts } from '../domain/layout'
+import { fitInSlot, slotLayouts } from '../domain/layout'
 import { dockLayout, dockShelf, type DockKey } from './dock'
 import { drawItem, itemBounds } from './drawItems'
 import { drawSelection, roundedRect, type DrawContext, type DrawLayer } from './palette'
@@ -82,8 +82,46 @@ function drawWaste(ctx: CanvasRenderingContext2D, width: number, height: number)
   ctx.restore()
 }
 
-function drawLabelTag(ctx: CanvasRenderingContext2D, instance: LabState['instances'][number], x: number, y: number) {
-  const bounds = itemBounds(instance)
+/**
+ * 容器在设备槽位内的显示框：自然尺寸放不下时等比缩小（fitInSlot，与领域落点同源）。
+ * 返回 null = 不在槽内（或无索引），按自然尺寸处理。
+ */
+function hostedFit(
+  state: LabState,
+  index: ContentPackIndex | undefined,
+  instance: LabState['instances'][number],
+): { x: number; y: number; w: number; h: number; scale: number } | null {
+  if (!index || !instance.hostId || !instance.slotId) return null
+  const device = state.instances.find((item) => item.uid === instance.hostId)
+  const def = device?.defId ? index.equipment.get(device.defId) : undefined
+  if (!device || !def) return null
+  const layout = slotLayouts(device, def).find(({ slot }) => slot.id === instance.slotId)
+  if (!layout) return null
+  const natural = itemBounds(instance)
+  const fit = fitInSlot(layout.rect, natural)
+  return { x: fit.x, y: fit.y, w: natural.w * fit.scale, h: natural.h * fit.scale, scale: fit.scale }
+}
+
+/** 显示包围盒：槽内容器用缩放后的框，其余用自然尺寸（位置取实例存储值）。 */
+function instanceBounds(
+  state: LabState,
+  index: ContentPackIndex | undefined,
+  instance: LabState['instances'][number],
+): { x: number; y: number; w: number; h: number } {
+  const fit = hostedFit(state, index, instance)
+  if (fit) return fit
+  const natural = itemBounds(instance)
+  return { x: instance.x, y: instance.y, w: natural.w, h: natural.h }
+}
+
+function drawLabelTag(
+  ctx: CanvasRenderingContext2D,
+  instance: LabState['instances'][number],
+  x: number,
+  y: number,
+  boundsW = itemBounds(instance).w,
+) {
+  const bounds = { w: boundsW }
   const text = instance.label!.slice(0, 10)
   ctx.save()
   ctx.font = '10px system-ui, sans-serif'
@@ -171,12 +209,13 @@ function drawPourHint(
   ctx: CanvasRenderingContext2D,
   state: LabState,
   pour: { sourceUid: string; targetUid: string },
+  index?: ContentPackIndex,
 ) {
   const source = state.instances.find((item) => item.uid === pour.sourceUid)
   const target = state.instances.find((item) => item.uid === pour.targetUid)
   if (!source || !target) return
-  const from = itemBounds(source)
-  const to = itemBounds(target)
+  const from = instanceBounds(state, index, source)
+  const to = instanceBounds(state, index, target)
   ctx.save()
   ctx.strokeStyle = 'rgba(127, 227, 192, 0.85)'
   ctx.lineWidth = 3
@@ -223,6 +262,22 @@ export function renderLab(
     const def = ITEM_MAP[instance.itemId]
     if (!def) return
     emit(def.category === 'equipment' ? 'equipment' : 'container')
+    // 槽内容器：自然尺寸绘制 + 整体等比缩小居中（fitInSlot 与领域落点同源）；
+    // 抬起拖动（lift）时按自由物体画，不套槽内缩放。
+    const fit = lift ? null : hostedFit(state, index, instance)
+    if (fit && fit.scale !== 1) {
+      ctx.save()
+      ctx.translate(fit.x, fit.y)
+      ctx.scale(fit.scale, fit.scale)
+      drawItem({
+        ctx, instance, x: 0, y: 0, time, lift, onLayer: emit,
+        selected: selectedUid === instance.uid,
+        hovered: hoverUid === instance.uid,
+        runningDevice: isDeviceRunning(state, instance.uid, time),
+      })
+      ctx.restore()
+      return
+    }
     drawItem({
       ctx, instance, x, y, time, lift, onLayer: emit,
       selected: selectedUid === instance.uid,
@@ -278,9 +333,10 @@ export function renderLab(
   for (const instance of sorted) {
     if (!instance.label) continue
     const isMoved = movePreview?.uid === instance.uid
-    const x = isMoved ? movePreview!.x : instance.x
-    const y = isMoved ? movePreview!.y - 4 : instance.y
-    drawLabelTag(ctx, instance, x, y)
+    const bounds = isMoved
+      ? { x: movePreview!.x, y: movePreview!.y - 4, w: itemBounds(instance).w }
+      : instanceBounds(state, index, instance)
+    drawLabelTag(ctx, instance, bounds.x, bounds.y, bounds.w)
   }
 
   drawDock(ctx, width, height, args.hoverDock)
@@ -309,14 +365,14 @@ export function renderLab(
   }
   for (const instance of sorted) {
     const isMoved = movePreview?.uid === instance.uid
-    const x = isMoved ? movePreview!.x : instance.x
-    const y = isMoved ? movePreview!.y - 4 : instance.y
-    const bounds = itemBounds(instance)
+    const bounds = isMoved
+      ? { x: movePreview!.x, y: movePreview!.y - 4, ...itemBounds(instance) }
+      : instanceBounds(state, index, instance)
     const selected = selectedUid === instance.uid
     const hovered = hoverUid === instance.uid
-    if (selected || hovered) drawSelection(ctx, x, y, bounds.w, bounds.h, selected, hovered)
+    if (selected || hovered) drawSelection(ctx, bounds.x, bounds.y, bounds.w, bounds.h, selected, hovered)
   }
-  if (args.pour) drawPourHint(ctx, state, args.pour)
+  if (args.pour) drawPourHint(ctx, state, args.pour, index)
 
   if (dragPreview) {
     const def = ITEM_MAP[dragPreview.itemId]
@@ -344,13 +400,13 @@ export function renderLab(
   }
 }
 
-export function hitTest(state: LabState, x: number, y: number): string | null {
+export function hitTest(state: LabState, x: number, y: number, index?: ContentPackIndex): string | null {
   for (let i = state.instances.length - 1; i >= 0; i -= 1) {
     const item = state.instances[i]
     const def = ITEM_MAP[item.itemId]
     if (!def) continue
-    const { w, h } = itemBounds(item)
-    if (x >= item.x - 4 && x <= item.x + w + 4 && y >= item.y - 4 && y <= item.y + h + 4) {
+    const box = instanceBounds(state, index, item)
+    if (x >= box.x - 4 && x <= box.x + box.w + 4 && y >= box.y - 4 && y <= box.y + box.h + 4) {
       return item.uid
     }
   }

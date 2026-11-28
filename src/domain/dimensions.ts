@@ -7,6 +7,12 @@
 /** 1 mm = 0.75 画布单位（visual-style §1）。domain 布局与 canvas 绘制共用。 */
 export const SCALE = 0.75
 
+/**
+ * 摇床专用显示比例（真实毫米数据不变，仅显示缩小，用户裁定 2026-11-28）。
+ * 540×720 mm × 0.55 = 297×396 px；槽位等毫米坐标按同一比例换算。
+ */
+export const SHAKER_SCALE = 0.55
+
 /** 三角摇瓶（多宁 PETG；3000 mL 为 Corning Fernbach 近似）。 */
 export interface FlaskDims {
   capacityUl: number

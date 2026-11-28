@@ -55,7 +55,7 @@ const CENTER: Record<string, { dx: number; dy: number }> = {
   'flask-250': { dx: 37, dy: 48 },
   'lb-broth': { dx: 26, dy: 44 },
   ampicillin: { dx: 26, dy: 44 },
-  shaker: { dx: 150, dy: 90 },
+  shaker: { dx: 148, dy: 363 },
   'wellplate-96': { dx: 49, dy: 32 },
 }
 
@@ -143,8 +143,8 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   await page.locator('.toolrail-list').getByRole('button', { name: '选择' }).click()
   const shaker = (await instances(page)).find((item) => item.itemId === 'shaker')!
   flask = (await instances(page)).find((item) => item.itemId === 'flask-250')!
-  // 真实槽位 1：x 30mm、y 120mm、230mm 见方 × SCALE 0.75 → 中心 (+108.75, +176.25)
-  const slotCenter = { x: shaker.x + 108.75, y: shaker.y + 176.25 }
+  // 真实槽位 1：x 30mm、y 120mm、230mm 见方 × SHAKER_SCALE 0.55 → 中心 (+79.75, +129.25)
+  const slotCenter = { x: shaker.x + 79.75, y: shaker.y + 129.25 }
   const start = { x: flask.x + 37, y: flask.y + 48 }
   await page.mouse.move(box.x + start.x, box.y + start.y)
   await page.mouse.down()
@@ -158,8 +158,8 @@ test('剧本一：配培养基并上摇床（纯鼠标操作）', async ({ page 
   expect(flask.hostId).toBe(shaker.uid)
   expect(flask.slotId).toBe('1')
 
-  // 启动、加等待说明、停止。
-  await page.mouse.click(box.x + shaker.x + 350, box.y + shaker.y + 500)
+  // 启动、加等待说明、停止。点主机条（330..396 px 高的非槽位区）选中摇床
+  await page.mouse.click(box.x + shaker.x + 148, box.y + shaker.y + 363)
   await expect(page.locator('.selected-name')).toHaveText('恒温摇床')
   await page.getByRole('button', { name: '启动' }).click()
   let device = (await instances(page)).find((item) => item.itemId === 'shaker')!

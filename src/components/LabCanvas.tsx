@@ -303,11 +303,11 @@ export function LabCanvas({
     if (dock) { onDock(dock); return }
     const current = sessionRef.current
     if (current.tool !== 'select') {
-      const uid = hitTest(stateRef.current, x, y)
+      const uid = hitTest(stateRef.current, x, y, index)
       handleToolClick(x, y, uid)
       return
     }
-    const uid = hitTest(stateRef.current, x, y)
+    const uid = hitTest(stateRef.current, x, y, index)
     onSelect(uid)
     if (uid) {
       const item = stateRef.current.instances.find((i) => i.uid === uid)
@@ -329,7 +329,7 @@ export function LabCanvas({
       return
     }
     onPointer({ x, y })
-    setHoverUid(hitTest(stateRef.current, x, y))
+    setHoverUid(hitTest(stateRef.current, x, y, index))
     const dragging = draggingRef.current
     if (dragging) {
       if (Math.abs(x - dragging.startX) > 2 || Math.abs(y - dragging.startY) > 2) dragging.moved = true
@@ -419,14 +419,14 @@ export function LabCanvas({
     if (noticeIfReadOnly()) return
     if (sessionRef.current.tool !== 'select') return
     const { x, y } = toLocal(e.clientX, e.clientY)
-    const uid = hitTest(stateRef.current, x, y)
+    const uid = hitTest(stateRef.current, x, y, index)
     if (uid) onRequestSeal(uid)
   }
 
   const onContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (readOnlyRef.current) return
     const { x, y } = toLocal(e.clientX, e.clientY)
-    const uid = hitTest(stateRef.current, x, y)
+    const uid = hitTest(stateRef.current, x, y, index)
     if (!uid) return
     e.preventDefault()
     onSelect(uid)

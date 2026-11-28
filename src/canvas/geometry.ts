@@ -4,11 +4,14 @@ import {
   stockBottleDims,
   DISH_MM,
   SCALE,
+  SHAKER_SCALE,
   TUBE_MM,
   WELLPLATE_MM,
   type FlaskDims,
 } from '../domain/dimensions'
 import { buildCalibratedTable, heightAtVolumeMm, type VolumeTable } from '../domain/geometry'
+import { resolveLegacyItemId } from '../domain/contentPack'
+import { containerSizePx } from '../domain/layout'
 import { currentIndex } from '../data/currentIndex'
 import { ITEM_MAP } from '../data/items'
 
@@ -21,7 +24,7 @@ import { ITEM_MAP } from '../data/items'
  * - 液面高度用分段几何查表（下粗上细，非线性），不是体积比例线性拍脑袋。
  */
 
-export { SCALE }
+export { SCALE, SHAKER_SCALE }
 
 export interface SizePx {
   w: number
@@ -118,11 +121,19 @@ export function flaskSizePx(capacityUl: number): SizePx {
 
 /**
  * 任意物品的绘制/命中尺寸（px），按 itemId 查询，只依赖定义不依赖实例状态。
- * 摇瓶/库存瓶尺寸来自内容包 geometry.outer；其余沿用视觉类型常量。
+ * 容器一律委托领域层 containerSizePx（与槽内落点同一公式，防再漂移）；
+ * 设备/工具沿用视觉类型常量。
  */
 export function itemSizePx(itemId: string): SizePx {
   const def = ITEM_MAP[itemId]
   if (!def) return { w: 64, h: 80 }
+
+  // 容器（含库存瓶走旧 id 映射）：与 domain/layout.containerSizePx 同源
+  if (def.category !== 'equipment' && def.visual !== 'pipette' && def.visual !== 'tipbox') {
+    const index = currentIndex()
+    const container = index.containers.get(resolveLegacyItemId(index, itemId))
+    if (container) return containerSizePx(container)
+  }
 
   switch (def.visual) {
     case 'flask':
@@ -149,8 +160,8 @@ export function itemSizePx(itemId: string): SizePx {
     case 'tipbox':
       return { w: 68, h: 44 }
     case 'shaker':
-      // 真实外形 540×720 mm × SCALE（equipment-dimensions §3，第 5 步落地）
-      return { w: 540 * SCALE, h: 720 * SCALE }
+      // 真实外形 540×720 mm × SHAKER_SCALE（显示缩小，真实毫米不变）
+      return { w: 540 * SHAKER_SCALE, h: 720 * SHAKER_SCALE }
     case 'centrifuge':
       return { w: 150, h: 100 }
     case 'incubator':
