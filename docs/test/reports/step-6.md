@@ -92,12 +92,13 @@
 4. **D-63 动态校验**：`rawRuleSet` 保留原文；换存档/改自定义试剂 → `revalidateRules` 按「内容包+自定义试剂」过滤。
 5. **示例与生产分离**：`public/rules/rules.json` 保持空；示例在 `docs/rules/example-rules.json`；测试规则在 `tests/fixtures/`。
 
-## 5. 已知问题 / 待裁定
+## 5. 未完成项 / 待裁定（Handoff ③）
 
 1. **离心机 `minutes` 参数**与 data-formats §1.6 矛盾——**本步未动**，仍待用户裁定。
 2. Vite「public 目录 import」警告仍在（build/e2e 均通过）。
 3. 录制字幕/停留时间 = 第 7 步，未动。
 4. 规则文件热更新靠刷新页面（spec 6.6 如此设计），未做 WebSocket 自动刷新。
+5. **界面编辑规则 / 器材库新建·删除耗材设备**：用户新需求，已记入 `docs/plan/backlog.md`（B-01～B-04），**先改 spec 再做**，建议 v1.1。
 
 ## 6. Handoff（四要素）
 
@@ -107,14 +108,19 @@
 - 视觉表现接线：store 在 dispatch/recompute/seek 后维护 `effects.ts` 状态机。
 - 指南定稿 + 可运行示例 + 测试夹具。
 - 剧本四 e2e（路由注入，不污染真实 rules.json）。
+- **tag 后修复（用户验收反馈，不改 tag）**：时间线菜单 fixed 向上弹 + 拦截浏览器右键；回放跳过灰格（已删除）与黄格（已失效）；新需求备忘录 `docs/plan/backlog.md`。
 
 ### ② 测试结果
 
 - typecheck 0；单元 34 文件 **234 条**；e2e **42 条**；build 成功。
 - TC-RULE-001～014、TC-E2E-004 全过；step5 的 206+41 无回退。
+- 时间线 e2e（删除/恢复/回放查看/从这里继续）在菜单与播放修复后仍过。
 
-### ③ 冻结/变更的接口
+### ③ 未完成项 / 冻结的接口
 
+**未完成**：见第 5 节（离心机 minutes、字幕视频、backlog B-01～B-04 等）。
+
+**冻结/变更的接口**：
 - `replay(actions, upto, index, config, ruleSet?)`——第 5 参数可选，旧调用兼容。
 - `CommandResult.visualEffects?: Array<{ uid, spec }>`。
 - `TimelineStep.matchedRuleNames: string[]`。
@@ -131,6 +137,7 @@
 5. 可用性走查、README、部署文档。
 6. 发布说明、v1.0.0 tag。
 7. **待裁定**：离心机 `minutes` 参数。
+8. v1.1 候选：`docs/plan/backlog.md` B-01～B-04（先改 spec）。
 
 ### 不要重复读
 
@@ -141,7 +148,7 @@
 
 - [x] 代码 + 测试（第 3 节全过 + 全量回归不回退）
 - [x] 本报告（含模拟规则钩子验证证据）
-- [x] commit（信息带 `step6`）
+- [x] commit（信息带 `step6`）+ tag 后修复 commit
 - [x] tag `step6-rules`
-- [x] 一页 handoff（第 6 节）
+- [x] 一页 handoff（第 6 节，含完成项/测试结果/未完成项/下一步）
 - [x] `docs/plan/briefs/step-7.md`

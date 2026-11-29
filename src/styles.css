@@ -311,6 +311,8 @@ input[type=color] { width: 42px; height: 28px; padding: 2px; background: #fff; b
 }
 .step-chip.active .step-num { background: #fff; color: var(--accent); }
 .step-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-more { font-size: 12px; line-height: 1; opacity: .45; margin-left: 2px; }
+.step-chip:hover .step-more { opacity: .9; }
 .step-chip.deleted { opacity: .6; border-style: dashed; }
 .step-chip.deleted .step-label { text-decoration: line-through; }
 .step-chip.invalid { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
@@ -326,6 +328,8 @@ input[type=color] { width: 42px; height: 28px; padding: 2px; background: #fff; b
   background: #fff; border: 1px solid var(--line); border-radius: 8px;
   box-shadow: var(--shadow-lift);
 }
+/* fixed：挂到 .timeline 下，避开 step-track 的 overflow 裁切；菜单向上弹。 */
+.step-menu-fixed { position: fixed; top: auto; z-index: 60; }
 .step-menu button {
   border: none; background: transparent; color: var(--text); text-align: left;
   font-size: 11px; padding: 6px 9px; border-radius: 5px; cursor: pointer;
