@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "actions": [
+    { "id": "d1", "type": "PLACE", "time": 0, "targetUid": "dev", "payload": { "itemId": "shaker", "uid": "dev", "x": 0, "y": 0 } },
+    { "id": "d2", "type": "PLACE", "time": 100, "targetUid": "flask", "payload": { "itemId": "flask-250", "uid": "flask", "x": 100, "y": 100 } },
+    { "id": "d3", "type": "SHAKE", "time": 200, "targetUid": "dev", "payload": { "containerUid": "flask", "dx": 10, "dy": 20 } },
+    { "id": "d4", "type": "SHAKE", "time": 300, "targetUid": "dev", "payload": { "containerUid": "flask", "dx": 10, "dy": 20 } },
+    { "id": "d5", "type": "MOVE", "time": 400, "targetUid": "flask", "payload": { "x": 300, "y": 300 } },
+    { "id": "d6", "type": "PLACE", "time": 500, "targetUid": "cent", "payload": { "itemId": "centrifuge", "uid": "cent", "x": 400, "y": 0 } },
+    { "id": "d7", "type": "CENTRIFUGE", "time": 600, "targetUid": "cent", "payload": { "containerUid": "flask", "dx": 5, "dy": 5 } },
+    { "id": "d8", "type": "INCUBATE", "time": 700, "targetUid": "inc", "payload": { "containerUid": "flask" } }
+  ]
+}

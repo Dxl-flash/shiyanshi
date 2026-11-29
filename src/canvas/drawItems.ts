@@ -756,10 +756,10 @@ function drawShaker({ ctx, x, y, instance, time, runningDevice, lift = false }: 
   const breathe = active ? 0.55 + 0.45 * Math.sin((time / 1200) * Math.PI * 2) : 0.35
   ctx.fillStyle = active ? `rgba(30, 156, 107, ${breathe})` : 'rgba(108, 120, 137, 0.4)'
   ctx.beginPath(); ctx.arc(x + 16, hostCenter - 14, 4, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = active ? '#1E9C6B' : '#6C7889'
+  ctx.fillStyle = active ? '#0F7A4F' : '#556273'
   ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'left'
   ctx.fillText(active ? '运行中' : '待机', x + 27, hostCenter - 10)
-  ctx.fillStyle = '#6C7889'
+  ctx.fillStyle = '#556273'
   ctx.font = '9px system-ui, sans-serif'
   ctx.fillText(`已设 ${rpm} rpm`, x + 12, hostCenter + 14)
   // 面板读数（右）：深色底（visual-style §5）

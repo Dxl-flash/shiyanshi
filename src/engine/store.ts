@@ -546,6 +546,63 @@ export class LabStore {
     return feedback(this.dispatch({ type: 'LABEL', uid, text, color }))
   }
 
+  // —— 视频字幕覆盖（US-45、data-formats §2.4）：只影响导出视频，不改时间线摘要 ——
+
+  /** 动作 id → 自定义字幕；空/缺省表示用默认摘要。 */
+  getCaptions(): Record<string, string> {
+    return { ...this.archive.captionOverrides }
+  }
+
+  getCaption(actionId: string): string | undefined {
+    return this.archive.captionOverrides[actionId]
+  }
+
+  /** 写入/清除字幕覆盖；空白字符串 = 删除覆盖（回退默认）。 */
+  setCaption(actionId: string, text: string): void {
+    if (!this.actions.some((action) => action.id === actionId)) return
+    const overrides = { ...this.archive.captionOverrides }
+    const trimmed = text.trim()
+    if (trimmed) overrides[actionId] = trimmed
+    else delete overrides[actionId]
+    this.archive = { ...this.archive, captionOverrides: overrides }
+    this.syncArchive()
+    this.notify()
+  }
+
+  /** 各步骤（0-based 下标）上规则表现的最长 durationSec，供录制拉长停留。 */
+  effectDurationsByStep(): Map<number, number> {
+    const result = replay(this.actions, this.actions.length, this.index, this.config, this.ruleSet)
+    const map = new Map<number, number>()
+    for (const item of result.visualEffects) {
+      const dur = item.spec.durationSec ?? 0
+      if (dur > 0) map.set(item.step, Math.max(map.get(item.step) ?? 0, dur))
+    }
+    return map
+  }
+
+  /**
+   * 录制回放：按第 step 步重放结果重建视觉表现。
+   * elapsed 为录制时钟（与 renderLab 的 time 同一时间基），不是 performance.now()。
+   */
+  syncEffectsForRecord(step: number, elapsed: number): void {
+    clearAllEffects()
+    const result = replay(this.actions, step, this.index, this.config, this.ruleSet)
+    const currentStep = step - 1
+    for (const item of result.visualEffects) {
+      const durationSec = item.spec.durationSec ?? 0
+      let start = elapsed
+      if (durationSec > 0 && item.step < currentStep) {
+        start = elapsed - durationSec * 1000 - 1
+      }
+      startEffect(item.uid, item.spec, start)
+    }
+  }
+
+  /** 录制结束后恢复实时视图的效果时间基（performance.now）。 */
+  refreshEffects(): void {
+    this.rebuildVisualEffects()
+  }
+
   toggleSeal(uid: string, sealId?: string): StoreFeedback {
     return feedback(this.dispatch({ type: 'TOGGLE_SEAL', uid, sealId }))
   }

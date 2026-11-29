@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "actions": [
+    { "id": "bad1", "type": "MYSTERY_ACTION", "payload": { "foo": 1 } },
+    { "id": "bad2", "type": "PLACE" }
+  ]
+}

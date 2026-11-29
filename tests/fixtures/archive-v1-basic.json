@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "actions": [
+    { "id": "a1", "type": "PLACE", "time": 0, "targetUid": "obj-1", "payload": { "itemId": "flask-250", "uid": "obj-1", "x": 10, "y": 20 } },
+    { "id": "a2", "type": "ADD", "time": 1000, "targetUid": "obj-1", "sourceItemId": "lb-broth", "payload": { "ml": 10 } },
+    { "id": "a3", "type": "CAP", "time": 2000, "targetUid": "obj-1" },
+    { "id": "a4", "type": "WAIT", "time": 3000, "payload": { "ms": 5000 } },
+    { "id": "a5", "type": "OBSERVE", "time": 4000, "note": "有气泡" }
+  ]
+}

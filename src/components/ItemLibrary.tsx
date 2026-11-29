@@ -129,6 +129,9 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
               <div
                 key={item.id}
                 className="item-card"
+                role="button"
+                tabIndex={0}
+                aria-label={`${item.shortName}，回车快速放置`}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.setData('text/plain', item.id)
@@ -137,6 +140,12 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
                 }}
                 onDragEnd={onDragEndItem}
                 onDoubleClick={() => onQuickAdd(item.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onQuickAdd(item.id)
+                  }
+                }}
                 title={item.desc}
               >
                 <div className="item-glyph"><ItemGlyph category={item.category} /></div>

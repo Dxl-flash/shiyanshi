@@ -120,6 +120,19 @@ export default function App() {
       textOf: (uid: string) => textState(uid, performance.now()),
       deleteStep: (id: string) => labStore.deleteStep(id),
       restoreStep: (id: string) => labStore.restoreStep(id),
+      // 第 7 步：字幕、导入导出、移动（剧本三 / TC-VIDEO / TC-E2E-003）。
+      move: (uid: string, x: number, y: number) => labStore.move(uid, x, y),
+      setCaption: (id: string, text: string) => labStore.setCaption(id, text),
+      captions: () => labStore.getCaptions(),
+      exportJson: () => labStore.exportData(),
+      importJson: (raw: unknown) => labStore.importArchive(raw),
+      clearAll: () => labStore.clear(),
+      saveReagent: (input: {
+        id?: string; name: string; color: string
+        appearance: 'clear' | 'slightlyTurbid' | 'turbid' | 'viscous'
+        bottleVolumeUl: number; desc?: string
+      }) => labStore.saveCustomReagent(input),
+      customReagents: () => labStore.customReagents(),
     }
   }, [])
 

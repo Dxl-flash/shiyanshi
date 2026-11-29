@@ -4,10 +4,12 @@ import { renderLab } from '../canvas/render'
 import { recordingFlag } from './recordingFlag'
 
 /**
- * 视频录制（spec 7.1）。
+ * 视频录制（spec 7.1、D-39、US-42/45）。
  *
- * 第 2 步先保持 v0.1 的录制能力：按固定节奏回放动作并录画布。
- * 字幕编辑、停留时间配置在收尾阶段完善。
+ * - 录整条时间线；已删除步骤不录。
+ * - 每步：操作状态出现后停留 dwellMs（默认 2 s），可调。
+ * - 字幕：captionOverrides 优先，否则动作 note，否则默认摘要；只影响视频。
+ * - 规则表现 durationSec 按真实秒数拉长该步停留（TC-VIDEO-003）。
  */
 
 export interface RecordOptions {
@@ -16,6 +18,14 @@ export interface RecordOptions {
   canvas: HTMLCanvasElement
   speed: number
   captions: boolean
+  /** 动作 id → 自定义字幕（存档 captionOverrides）。 */
+  captionOverrides?: Record<string, string>
+  /** 每步停留毫秒，默认 2000（D-39）。 */
+  dwellMs?: number
+  /** 0-based 步下标 → 该步规则表现最长 durationSec。 */
+  effectDurationsByStep?: Map<number, number>
+  /** 进入某步时同步视觉表现；step 为已执行步数，elapsed 为录制时钟。 */
+  onStep?: (step: number, elapsed: number) => void
   onProgress?: (ratio: number) => void
 }
 
@@ -24,16 +34,18 @@ export interface RecordResult {
   filename: string
 }
 
-interface TimelineEvent {
+export interface TimelineEvent {
   at: number
   action: Action
   step: number
   label: string
+  /** 本步在时间线上占据的毫秒数（含停留与表现拉长）。 */
+  holdMs: number
 }
 
-const STEP_MS = 2000
+export const DEFAULT_DWELL_MS = 2000
 
-function summarize(action: Action): string {
+export function summarize(action: Action): string {
   switch (action.type) {
     case 'PLACE':
       return '放置器材'
@@ -43,6 +55,8 @@ function summarize(action: Action): string {
       return '开盖'
     case 'CLOSE':
       return '盖盖'
+    case 'LABEL':
+      return action.payload.text ? `贴标签「${action.payload.text}」` : '清除标签'
     case 'ADD_LIQUID':
       return action.payload.toWaste ? '排液到弃去区' : '加入液体'
     case 'POUR':
@@ -76,19 +90,49 @@ function summarize(action: Action): string {
   }
 }
 
-function buildTimeline(actions: Action[]): { events: TimelineEvent[]; duration: number } {
+/** 默认字幕：note → 摘要。 */
+export function defaultCaption(action: Action): string {
+  return action.note?.trim() || summarize(action)
+}
+
+/** 有效字幕：覆盖 → note → 摘要；覆盖为空串时回退默认（US-45）。 */
+export function effectiveCaption(
+  action: Action,
+  overrides?: Record<string, string>,
+): string {
+  const override = overrides?.[action.id]?.trim()
+  return override || defaultCaption(action)
+}
+
+/**
+ * 构建录制时间轴。已删除步骤跳过；停留 = max(dwellMs, 该步表现 duration)。
+ * 导出供单元测试（TC-VIDEO-001～003）。
+ */
+export function buildTimeline(
+  actions: Action[],
+  options: {
+    captionOverrides?: Record<string, string>
+    dwellMs?: number
+    effectDurationsByStep?: Map<number, number>
+  } = {},
+): { events: TimelineEvent[]; duration: number } {
+  const dwellMs = Math.max(0, options.dwellMs ?? DEFAULT_DWELL_MS)
   const events: TimelineEvent[] = []
   let at = 0
   actions.forEach((action, index) => {
     if (action.deleted) return
-    at += STEP_MS
+    const effectSec = options.effectDurationsByStep?.get(index) ?? 0
+    const holdMs = Math.max(dwellMs, effectSec * 1000)
+    at += holdMs
     events.push({
       at,
       action,
       step: index + 1,
-      label: action.note?.trim() || summarize(action),
+      label: effectiveCaption(action, options.captionOverrides),
+      holdMs,
     })
   })
+  // 末步多留 1.8 s 收尾画面
   return { events, duration: at + 1800 }
 }
 
@@ -109,15 +153,21 @@ export function canRecord(): boolean {
 export async function recordSession(options: RecordOptions): Promise<RecordResult> {
   if (!canRecord()) throw new Error('当前浏览器不支持视频录制，请使用 Chrome 或 Edge')
 
-  const { actions, getStateAt, canvas, speed, captions, onProgress } = options
-  if (actions.length === 0) throw new Error('还没有可录制的操作，请先做几步实验')
+  const {
+    actions, getStateAt, canvas, speed, captions,
+    captionOverrides, dwellMs, effectDurationsByStep, onStep, onProgress,
+  } = options
+  const { events, duration } = buildTimeline(actions, {
+    captionOverrides, dwellMs, effectDurationsByStep,
+  })
+  if (events.length === 0) throw new Error('还没有可录制的操作，请先做几步实验')
+
   const rect = canvas.getBoundingClientRect()
   const width = rect.width
   const height = rect.height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('无法获取画布上下文')
 
-  const { events, duration } = buildTimeline(actions)
   const stream = canvas.captureStream(30)
   const chunks: BlobPart[] = []
   const recorder = new MediaRecorder(stream, {
@@ -138,6 +188,7 @@ export async function recordSession(options: RecordOptions): Promise<RecordResul
     const startedAt = performance.now()
     let lastEventIndex = 0
     let currentStep = 0
+    onStep?.(0, 0)
 
     await new Promise<void>((resolve) => {
       const frame = () => {
@@ -145,6 +196,7 @@ export async function recordSession(options: RecordOptions): Promise<RecordResul
         while (lastEventIndex < events.length && events[lastEventIndex].at <= elapsed) {
           currentStep = events[lastEventIndex].step
           lastEventIndex += 1
+          onStep?.(currentStep, elapsed)
         }
 
         renderLab({
@@ -200,6 +252,7 @@ function drawCaption(
   ctx.fillStyle = '#e8f4fb'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+  // 不遮挡关键画面：底部字幕条 + 最大宽度限制
   ctx.fillText(text, width / 2, by + 17, boxW - 28)
   ctx.restore()
 }

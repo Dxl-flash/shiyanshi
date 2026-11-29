@@ -4,7 +4,7 @@
 >
 > `docs/spec/lab-simulator-spec.md` 是**唯一事实来源**。其他文档只补充字段、任务、用例和视觉参数，不重复决策；与 spec 冲突时以 spec 为准，并回改下位文档。
 
-最后更新：2026-11-27（spec v1.11）
+最后更新：2026-11-30（spec v1.11；第 7 步收尾完成，tag `v1.0.0-rc`）
 
 > 📌 **新需求备忘录**：用户提出但暂不实现的需求（界面编辑规则、新建/删除耗材设备等）见 [`docs/plan/backlog.md`](plan/backlog.md)。做完主线第 7 步后评审。
 
@@ -15,9 +15,9 @@
 | 1 需求分析 | 需求文档、用户故事 | `docs/spec/lab-simulator-spec.md` 第 1、2、4 节 | ✅ 完成 |
 | 2 原型图设计 | HTML 原型文件 | `docs/prototype/main-interface.html`、`pipette-flow.html`、`timeline-delete.html` | ✅ 主界面已通过（P-01）；P-02 两页已经用户确认（D-71）；其余按需 |
 | 3 业务设计 | 设计文档、存储设计、接口设计、术语表 | spec 第 6、7 节、附录 A；`docs/design/` 下三份下位规范 | 🟡 数据格式与尺寸已确认；视觉规范待第 1、4 步验证 |
-| 4 编码 | 项目代码、任务拆解 | `src/`；`docs/plan/implementation-plan.md` | 🟡 第 1 步已完成（tag `step1-spike`）；第 2 步已完成（tag `step2-core`）；第 3 步已完成（tag `step3-interaction`）；第 4 步未开始 |
-| 5 测试 | 测试用例、测试报告 | `docs/test/test-plan.md`、`docs/test/test-cases.md`、`docs/test/reports/step-1.md`、`step-2.md`、`step-3.md`；spec 第 8 节 | 🟡 计划与用例已评审；第 1、2、3 步报告通过；Part C 特征测试已落地 |
-| 6 运行 | 部署文档 | spec 7.6；`docs/deploy/`（未建） | ⬜ 未开始 |
+| 4 编码 | 项目代码、任务拆解 | `src/`；`docs/plan/implementation-plan.md` | ✅ 第 1～7 步均已完成；候选发布 tag `v1.0.0-rc` |
+| 5 测试 | 测试用例、测试报告 | `docs/test/test-plan.md`、`docs/test/test-cases.md`、`docs/test/reports/step-1.md`～`step-7.md`；spec 第 8 节 | ✅ 第 1～7 步报告齐全；单元 249 + e2e 50 |
+| 6 运行 | 部署文档 | spec 7.6；`docs/deploy/README.md`；`docs/RELEASE.md` | ✅ 部署与发布说明已建 |
 
 ## 二、每份文档负责什么
 
@@ -59,16 +59,15 @@
 |---|---|---|
 | `docs/test/test-plan.md` | 测试分层、环境、工具、进入/退出条件、基线管理、缺陷分级 | 每步开工前 |
 | `docs/test/test-cases.md` | 带编号的用例；Part C 是 v0.1 特征测试基准 | 第 2 步前必读 Part C；其余按任务查 |
-| `docs/test/reports/step-1.md` | 第 1 步技术验证报告：已完成项、测试结果、截图、待办 | 第 1 步评审时 |
-| `docs/test/reports/step-2.md` | 第 2 步内核重构报告：3 处缺陷、领域层、存档迁移、测试结果、已知差异 | 第 2 步评审时 |
-| `docs/test/reports/step-3.md` | 第 3 步可视化操作报告：工具与场景交互、剧本一验收、测试结果、已知限制 | 第 3 步评审时 |
+| `docs/test/reports/step-N.md` | 第 N 步报告（完成项 / 测试 / handoff） | 每步评审时；收尾见 `step-7.md` |
 
 ### 运行
 
 | 文档 | 内容 | 什么时候看 |
 |---|---|---|
 | spec 7.6 | 构建、托管、访问、数据说明、规则/内容包更新 | 收尾阶段 |
-| `docs/deploy/`（待建） | 部署步骤、常见问题、更新版本 | 运行阶段 |
+| `docs/deploy/README.md` | 部署步骤、热更新、常见问题、更新版本 | 运行阶段 |
+| `docs/RELEASE.md` | 版本功能、已知边界、规则文件路径 | 发布时 |
 
 ### 跨阶段：给您写规则用
 

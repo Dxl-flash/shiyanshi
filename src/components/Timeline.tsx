@@ -165,6 +165,21 @@ export function Timeline({ readOnly, onReplayView, onAddWait }: Props) {
             >
               从这里继续
             </button>
+            <button
+              disabled={step.deleted}
+              title="只影响视频字幕，不改时间线记录"
+              onClick={() => {
+                setMenu(null)
+                const current = labStore.getCaption(step.actionId!) ?? ''
+                const next = window.prompt(
+                  '步骤字幕（留空恢复默认；只影响视频）',
+                  current || step.label,
+                )
+                if (next !== null) labStore.setCaption(step.actionId!, next)
+              }}
+            >
+              编辑字幕
+            </button>
             {step.deleted ? (
               <button onClick={() => { setMenu(null); labStore.restoreStep(step.actionId!) }}>恢复此步</button>
             ) : (

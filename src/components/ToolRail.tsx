@@ -65,7 +65,7 @@ export function ToolBar({ session, index, disabled, onTool, onPipette }: Props) 
                 title={`${def?.name ?? id} · ${state}`}
               >
                 {def?.shortName ?? id}
-                <span className={dotClass} />
+                <span className={dotClass} title={state} aria-label={state} />
               </button>
             )
           })}
