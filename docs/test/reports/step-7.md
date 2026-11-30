@@ -108,3 +108,4 @@
 - [x] commit（信息带 `step7`）
 - [x] tag `v1.0.0-rc`
 - [x] 一页 handoff（第 6 节）
+- [x] **按模板生成 `docs/plan/briefs/step-8-acceptance.md`**（窗口 8 独立验收 brief；补录于验收核对时）
