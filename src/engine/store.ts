@@ -834,7 +834,7 @@ export class LabStore {
   }
 
   /** 从站点 rules/rules.json 读取规则；失败时保持空规则集并提示（BR-20）。 */
-  async loadRulesFromUrl(url = '/rules/rules.json') {
+  async loadRulesFromUrl(url = `${import.meta.env.BASE_URL}rules/rules.json`) {
     const result = await loadRuleSetFromUrl(url)
     const previousVersion = this.archive.ruleSetVersion
     this.rawRuleSet = result.ruleSet

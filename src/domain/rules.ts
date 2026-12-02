@@ -266,7 +266,7 @@ export function loadRuleSet(raw: unknown, knownReagentIds?: ReadonlySet<string>)
 }
 
 /** 从站点固定路径读取规则文件；失败 = 空规则集 + 提示（BR-20）。 */
-export async function loadRuleSetFromUrl(url = '/rules/rules.json'): Promise<RuleSetLoadResult> {
+export async function loadRuleSetFromUrl(url = `${import.meta.env.BASE_URL}rules/rules.json`): Promise<RuleSetLoadResult> {
   try {
     const response = await fetch(url, { cache: 'no-cache' })
     if (!response.ok) {

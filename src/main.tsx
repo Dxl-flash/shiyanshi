@@ -13,9 +13,11 @@ import './styles.css'
  * 刷新界面目录与 store 索引 → 渲染实验台。
  * 内容包校验失败进入只读错误页，列出文件、条目、字段、原因。
  */
-const PACK_URL = '/content/content-pack.json'
+// BASE_URL 随 vite.config 的 base 变化（本地 '/'，GitHub Pages '/shiyanshi/'）。
+const BASE = import.meta.env.BASE_URL
+const PACK_URL = `${BASE}content/content-pack.json`
 const PACK_FILE = 'content/content-pack.json'
-const CONFIG_URL = '/config/app.json'
+const CONFIG_URL = `${BASE}config/app.json`
 const CONFIG_FILE = 'config/app.json'
 
 async function boot(): Promise<void> {
