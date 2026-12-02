@@ -2,6 +2,16 @@
 
 > 依据 spec **7.6 部署与运行**。本项目是纯静态站点，无后端、无登录。
 
+## 0. 当前部署状态
+
+| 项 | 值 |
+|---|---|
+| 托管方式 | GitHub Pages（项目站点） |
+| 线上地址 | **https://dxl-flash.github.io/shiyanshi/** |
+| 仓库 | https://github.com/Dxl-flash/shiyanshi （公开） |
+| 发布方式 | 推送 `main` 后由 `.github/workflows/deploy.yml` 自动构建部署（含类型检查与测试） |
+| 首次部署 | 2026-12-02，冒烟通过（主页、JS、CSS、内容包、配置、规则均 200） |
+
 ## 1. 构建
 
 ```bash
@@ -21,7 +31,7 @@ npm run preview   # 默认 http://localhost:4173
 
 | 方式 | 操作 |
 |---|---|
-| GitHub Pages / GitLab Pages | 把 `dist/` 内容推到 pages 分支或配置 pages 目录 |
+| GitHub Pages / GitLab Pages | **当前方案**：推 `main` 即自动部署（Actions 工作流）；或手动把 `dist/` 推到 pages 分支 |
 | 对象存储静态网站 | 上传 `dist/` 全部文件到存储桶，开启「静态网站」 |
 | 校内/自建服务器 | 拷贝 `dist/` 到 nginx（或其他）的站点根目录 |
 

@@ -17,7 +17,7 @@
 | 3 业务设计 | 设计文档、存储设计、接口设计、术语表 | spec 第 6、7 节、附录 A；`docs/design/` 下三份下位规范 | ✅ 数据格式与尺寸已确认；视觉规范已确认（第 4 步基线 V-01～V-10，2026-11-27 闭环） |
 | 4 编码 | 项目代码、任务拆解 | `src/`；`docs/plan/implementation-plan.md` | ✅ 第 1～7 步均已完成；候选发布 tag `v1.0.0-rc` |
 | 5 测试 | 测试用例、测试报告 | `docs/test/test-plan.md`、`docs/test/test-cases.md`、`docs/test/reports/`；spec 第 8 节 | ✅ 测试阶段报告已出（`test-report.md`，184 条零失败）；单元 249 + e2e 50 |
-| 6 运行 | 部署文档 | spec 7.6；`docs/deploy/README.md`；`docs/RELEASE.md` | ✅ 部署与发布说明已建 |
+| 6 运行 | 部署文档 | spec 7.6；`docs/deploy/README.md`；`docs/RELEASE.md` | ✅ 已上线：https://dxl-flash.github.io/shiyanshi/ （GitHub Pages 自动部署） |
 
 ## 二、每份文档负责什么
 
