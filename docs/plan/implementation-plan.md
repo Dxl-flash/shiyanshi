@@ -6,7 +6,7 @@
 >
 > 测试编号对应 `docs/test/test-cases.md`；测试策略见 `docs/test/test-plan.md`。
 
-最后更新：2026-11-26
+最后更新：2026-12-02
 
 ---
 
@@ -21,7 +21,7 @@
 | 提交 | 一个任务至少一次提交，提交信息带任务编号；每步结束打 tag |
 | 设计变更 | 先改 spec 并升版 → 再改 `data-formats.md` 等下位文档 → 再写测试 → 最后写实现 |
 
-**当前进度**：第 1 步技术验证已完成（tag `step1-spike`）；第 2 步内核重构已完成（tag `step2-core`）；第 3 步可视化操作已完成（tag `step3-interaction`）。S1-01～S1-06、S1-08 完成；S1-07（可选）未做，不影响出口；用户已确认视觉。第 2 步 S2-01～S2-12 全部完成，兼容层按 spec v1.6 的 D-65～D-69 处理；第 3 步 S3-00～S3-10 全部完成。详见 `docs/test/reports/step-1.md`、`step-2.md`、`step-3.md`。下一步是第 4 步拟真画面。
+**当前进度**：编码第 1～7 步全部完成（tag `step1-spike`、`step2-core`、`step3-interaction`、`step4-visual`、`step5-content`、`step6-rules`、`v1.0.0-rc`）；窗口 8 独立验收通过，结论「可以进入测试阶段」（`docs/test/reports/coding-acceptance.md`）；测试阶段（窗口 9）已完成，四条命令全绿、184 条用例零失败，见 `docs/test/reports/test-report.md`。下一步是运行阶段（窗口 10）。
 
 ---
 
