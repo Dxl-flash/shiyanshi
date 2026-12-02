@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v1.11（在 v1.10 基础上：修正枪头排空后的显示——排空后不带液体颜色，只有「使用中」标记与变暗外观；持液时才显示液体颜色；新增 D-75） |
-| 日期 | 2026-11-26 |
-| 基线 | 工作区现有 v0.1.0「虚拟生物实验台」（React 18 + TypeScript + Vite + Canvas 2D，约 1.4k 行） |
+| 文档版本 | v1.12（在 v1.11 基础上：同步 1.0 全流程完成后的进度状态——编码第 1～7 步、独立验收、测试阶段、运行上线均已完成，正式 tag `v1.0.0`） |
+| 日期 | 2026-12-03 |
+| 基线 | git 仓库（P-07，基线 `v0.1.0-baseline`）；正式发布 tag **`v1.0.0`**（React 18 + TypeScript + Vite + Canvas 2D，线上 https://dxl-flash.github.io/shiyanshi/ ） |
 | 文档性质 | 本文**不含任何代码**，数据结构、模块、接口均以文字与表格描述。唯一例外是独立的 HTML 原型文件（5.6） |
-| 状态 | 需求分析已完成；原型图设计已完成（P-01 主界面、P-02 两页均经用户确认，2026-11-26）；业务设计已成稿，并拆出下位规范（索引见 `docs/README.md`）；编码第 1 步技术验证已完成（tag `step1-spike`）；第 2 步内核重构已完成（tag `step2-core`）；第 3 步可视化操作已完成（tag `step3-interaction`）；测试框架 Vitest + Playwright + fast-check 已确认（D-55）；git 基线已建立（D-56）；P-08 尺寸表已确认（D-64） |
+| 状态 | 六阶段全部完成：需求分析✅；原型图设计✅（P-01/P-02 用户确认）；业务设计✅（下位规范索引见 `docs/README.md`）；编码✅（第 1～7 步，tag `step1-spike`～`v1.0.0-rc`）；独立验收✅（可以进入测试）；测试✅（184 条用例零失败，tag `v1.0.0-test`，报告 `docs/test/reports/test-report.md`）；运行✅（GitHub Pages 上线并验收，tag **`v1.0.0`**）；P-08 尺寸表已确认（D-64） |
 
 ---
 
@@ -45,18 +45,16 @@
 | `docs/README.md` | 文档总索引，按六阶段归档 | 已完成 |
 | `docs/prototype/main-interface.html` | 主界面 HTML 原型：浅色系、假数据、可点击 | 已完成，P-01 用户已通过（5.6） |
 | `docs/prototype/pipette-flow.html`、`timeline-delete.html` | P-02 两页原型：移液流程 7 状态、时间线删除/恢复/失效 | 已完成，用户已确认（2026-11-26，D-71） |
-| `docs/design/data-formats.md` | 内容包、存档、规则文件、全局配置的字段级格式 | 第 0 阶段初稿，已评审 |
-| `docs/design/visual-style.md` | 比例尺、色板、光照、层序、基线截图清单 | 第 0 阶段初稿 |
+| `docs/design/data-formats.md` | 内容包、存档、规则文件、全局配置的字段级格式 | 已评审并随实现同步维护（存档 formatVersion=2） |
+| `docs/design/visual-style.md` | 比例尺、色板、光照、层序、基线截图清单 | 已评审；基线 V-01～V-10 已确认（第 4 步） |
 | `docs/design/equipment-dimensions.md` | P-08 器材真实尺寸与几何初值 | 已确认（P-08，2026-11-26） |
-| `docs/plan/implementation-plan.md` | 编码第 0–7 步的任务拆解与验收 | 第 0 阶段初稿，已评审 |
-| `docs/plan/coding-runbook.md` | 给项目所有者的分窗口操作手册：每步对助手说什么、检查什么 | 已完成 |
-| `docs/test/test-plan.md`、`docs/test/test-cases.md` | 测试计划、用例与 v0.1 特征测试基准 | 第 0 阶段初稿，已评审 |
-| `docs/test/reports/step-1.md` | 第 1 步技术验证报告、截图与待办 | 通过（tag `step1-spike`） |
-| `docs/test/reports/step-2.md` | 第 2 步内核重构报告、测试结果与已知差异 | 通过（tag `step2-core`） |
-| `docs/test/reports/step-3.md` | 第 3 步可视化操作报告、剧本一验收与测试结果 | 通过（tag `step3-interaction`） |
-| `docs/rules/rules-guide.md` | 面向编写者的《反应规则编写指南》 | 初稿（US-54） |
-| `src/` | 现有 v0.1.0 代码，约 1.4k 行 | 可运行，但有 2.2 列出的 14 项差距；模块对应关系见 7.1 |
-| `README.md` | 现有 v0.1.0 的运行说明、加器材的方法、加规则的方法 | 只描述 v0.1.0，重构后需同步更新 |
+| `docs/plan/implementation-plan.md` | 编码第 0–7 步的任务拆解与验收 | 已执行完毕（第 1～7 步全部完成） |
+| `docs/plan/coding-runbook.md` | 给项目所有者的分窗口操作手册：每步对助手说什么、检查什么 | 已完成（窗口 1～10 均已执行） |
+| `docs/test/test-plan.md`、`docs/test/test-cases.md` | 测试计划、用例与 v0.1 特征测试基准 | 已评审；184 条用例在测试阶段执行完毕（零失败） |
+| `docs/test/reports/` | 第 1～10 步报告、窗口 8 独立验收、测试阶段总报告 | 全部通过：`step-1.md`～`step-7.md`、`coding-acceptance.md`、`test-report.md`、`step-10.md` |
+| `docs/rules/rules-guide.md` | 面向编写者的《反应规则编写指南》 | 定稿（第 6 步，US-54）；示例 `docs/rules/example-rules.json` 可运行 |
+| `src/` | v1.0.0 实现代码（React 18 + TypeScript + Vite + Canvas 2D） | 正式发布 tag `v1.0.0`；模块对应关系见 7.1 |
+| `README.md` | 运行说明、构建/测试命令、文档链接 | 第 7 步已重写，与 v1.0.0 一致 |
 | `package.json`、`vite.config.ts`、`tsconfig.json` | 工程配置 | 已可用 |
 | `dist/`、`node_modules/` | 构建产物与依赖 | 由构建和安装生成，不进 git |
 
@@ -71,13 +69,13 @@
 | 需求分析 | 已完成（第 1、2、4 节） |
 | 原型图设计 | 已完成：主界面经 P-01 通过、P-02 两页经用户确认（第 5 节、D-71）；其余页面按需补做 |
 | 业务设计 | 已成稿（第 6 节、7.0–7.6），字段级格式见 `docs/design/data-formats.md` |
-| 编码 | 第 1 步技术验证已完成（tag `step1-spike`），第 2 步内核重构已完成（tag `step2-core`），第 3 步可视化操作已完成（tag `step3-interaction`）；第 4 步未开始；实现顺序见 3.4 与 `docs/plan/implementation-plan.md` |
-| 测试 | 测试计划与用例已评审；第 1、2 步报告通过；Part C 特征测试已落地 |
-| 运行 | 未开始，见 7.6 |
+| 编码 | **已完成**：第 1～7 步全部通过（tag `step1-spike`～`v1.0.0-rc`）；任务拆解见 3.4 与 `docs/plan/implementation-plan.md` |
+| 测试 | **已完成**：窗口 8 独立验收通过；测试阶段 184 条用例零失败（tag `v1.0.0-test`），总报告 `docs/test/reports/test-report.md` |
+| 运行 | **已完成**：GitHub Pages 上线并冒烟通过（https://dxl-flash.github.io/shiyanshi/ ），见 7.6 与 `docs/test/reports/step-10.md` |
 
 **接下来该做什么**
 
-见 9.3。概括来说：第 0 阶段、第 1～3 步已完成（tag `spec-v1.5`、`step1-spike`、`step2-core`、`step3-interaction`）；P-02 两页原型已经用户确认（2026-11-26）；下一步按 `docs/plan/coding-runbook.md` 的窗口 4 进入第 4 步拟真画面。
+见 9.3。概括来说：**1.0 已正式发布（tag `v1.0.0`）**，六阶段收口。后续为 v1.1 候选：`docs/plan/backlog.md` B-01～B-05（含界面化规则新建入口）、test-report 中排期项（`recording.holdSec` 接线、PERF 60 s 口径、Vite public 警告）以及暂缓的「照指南手写规则」手工确认。
 
 **与用户协作的约定**
 
@@ -217,9 +215,9 @@
 | 需求分析 | 明确目标、功能列表 | 需求文档、用户故事 | 第 1、2、4 节 | 已完成（v1.5） |
 | 原型图设计 | 可视化页面和交互 | HTML 原型文件 | 第 5 节 | 已完成：主界面经 P-01 通过、P-02 两页经用户确认（5.6、D-71） |
 | 业务设计 | 技术选型、数据库设计、接口设计 | 设计文档、存储设计、接口设计、术语表 | 第 6 节、7.0、7.1、7.3、附录 A；字段级格式见 `docs/design/` | 已成稿 |
-| 编码 | 逐功能实现代码 | 完整项目代码 | 第 7 节（编码思路）；任务拆解见 `docs/plan/implementation-plan.md` | 第 1 步技术验证已完成（tag `step1-spike`），第 2 步内核重构已完成（tag `step2-core`），第 3 步可视化操作已完成（tag `step3-interaction`） |
-| 测试 | 功能测试、接口测试 | 测试用例、测试报告 | 第 8 节；计划与用例见 `docs/test/` | 计划与用例已评审；第 1、2、3 步报告通过；Part C 特征测试已落地 |
-| 运行 | 部署上线 | 部署文档 | 7.6 | 未开始 |
+| 编码 | 逐功能实现代码 | 完整项目代码 | 第 7 节（编码思路）；任务拆解见 `docs/plan/implementation-plan.md` | **已完成**：第 1～7 步全部通过（tag `step1-spike`～`v1.0.0-rc`） |
+| 测试 | 功能测试、接口测试 | 测试用例、测试报告 | 第 8 节；计划与用例见 `docs/test/` | **已完成**：独立验收 + 测试阶段 184 条零失败（tag `v1.0.0-test`），总报告 `test-report.md` |
+| 运行 | 部署上线 | 部署文档 | 7.6 | **已完成**：GitHub Pages 上线验收（tag `v1.0.0`），记录见 `step-10.md` |
 
 ### 3.2 与六阶段模板的三处不同及原因
 
@@ -1260,13 +1258,20 @@ flowchart LR
 
 ### 9.3 下一步
 
-1. 第 0 阶段已完成：P-08 已确认、三份重点文档已评审、`npm run typecheck` 与 `npm run build` 通过、tag `spec-v1.5` 已打。
-2. 第 1 步「技术验证」已完成：用户确认视觉（多宁/Corning 尺寸、1.5 mm 薄壁、立体透气盖）；S1-06 为 60.2 FPS / p95 16.7 ms；tag `step1-spike`；详见 `docs/test/reports/step-1.md`。
-3. 第 2 步内核重构已完成：tag `step2-core`；3 处缺陷、Part C 特征测试、领域层、存档 v2 与迁移均已落地，详见 `docs/test/reports/step-2.md`。
-4. P-02 两页原型已补并经用户确认（2026-11-26）：`docs/prototype/pipette-flow.html`、`timeline-delete.html`。
-5. 第 3 步「可视化操作」已完成：tag `step3-interaction`；8 个工具、移液枪/移液管/注射器/滤器、倾倒、开盖封口贴标、设备槽位、弃去区、时间线菜单均已落地，剧本一可只用鼠标完成；详见 `docs/test/reports/step-3.md`。
-6. 后续按手册窗口 4～8 逐步执行，编码总检查通过后才进入测试。
-7. 分窗口执行（每个模块单独对话、最后编码总检查、再进入测试）见 `docs/plan/coding-runbook.md`。
+**1.0 已于 2026-12-03 正式发布（tag `v1.0.0`）**，六阶段全部收口。历程摘要：
+
+1. 第 0 阶段完成：P-08 确认、文档评审、tag `spec-v1.5`。
+2. 第 1～3 步完成：技术验证、内核重构、可视化操作（tag `step1-spike`、`step2-core`、`step3-interaction`）；P-02 两页原型确认。
+3. 第 4～7 步完成：拟真画面、内容与配置、规则接口、收尾（tag `step4-visual`～`v1.0.0-rc`）。
+4. 窗口 8 独立验收通过（`coding-acceptance.md`）；窗口 9 测试阶段 184 条用例零失败（tag `v1.0.0-test`）。
+5. 窗口 10 运行阶段：GitHub Pages 上线、子路径 404 修复、冒烟通过（tag `v1.0.0`，`step-10.md`）。
+
+**后续（v1.1 候选，不阻塞 1.0）**：
+
+- `docs/plan/backlog.md` B-01～B-05（含界面化规则新建入口、界面编辑规则）。
+- `test-report.md` §4.2/§5 排期项：`recording.holdSec` 接线、PERF-001 60 s 口径与内存采样、Vite public import 警告。
+- 暂缓的手工确认：用户照《反应规则编写指南》独立写一条规则（随界面规则编辑功能一并补做，见 `step-10.md` §4）。
+- 分窗口执行手册仍见 `docs/plan/coding-runbook.md`（历史窗口 1～10 均已执行完毕）。
 
 ---
 
@@ -1394,6 +1399,7 @@ flowchart LR
 
 | 版本 | 日期 | 主要变更 |
 |---|---|---|
+| v1.12 | 2026-12-03 | 同步 1.0 全流程完成后的进度状态：编码第 1～7 步、独立验收、测试（184 条零失败）、运行上线均完成，正式 tag `v1.0.0`；更新 0.1 文档索引与状态、3.1 六阶段表、9.3 下一步（改写为 v1.1 候选清单）；附录 D 新增本条 |
 | v1.11 | 2026-11-27 | 修正枪头排空后仍带液体颜色的显示问题：排空后不显示液体颜色，只保留使用中标记与变暗外观（D-75） |
 | v1.10 | 2026-11-26 | 枪头与一次性移液管改为「同一种溶液可反复吸取」（D-73）；取用点改为操作台底部模型（D-74） |
 | v1.9 | 2026-11-26 | 第 3 步可视化操作完成（tag `step3-interaction`）；补充第 3 步报告与状态 |
