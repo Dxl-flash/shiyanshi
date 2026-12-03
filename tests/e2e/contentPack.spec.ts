@@ -50,7 +50,7 @@ test('TC-API-CP-006a 存档与内容包版本不一致：提示且实验正常',
   expect(instances.some((item) => item.itemId === 'shaker')).toBe(true)
 })
 
-test('TC-API-CP-006b 内容包缺少存档引用的条目：该步骤失效，其余正常', async ({ page }) => {
+test('TC-API-CP-006b 内容包缺少存档引用的条目：未知实例存活，其余正常（US-57）', async ({ page }) => {
   await ready(page)
   const flaskUid = await callLab<string>(page, 'place', 'flask-250', 120, 180)
   await callLab(page, 'addLiquid', flaskUid, 'lb-broth', 10)
@@ -67,12 +67,14 @@ test('TC-API-CP-006b 内容包缺少存档引用的条目：该步骤失效，�
   await expect(page.getByText('虚拟生物实验台')).toBeVisible()
   await page.waitForFunction(() => Boolean((window as unknown as { __labTest?: unknown }).__labTest))
 
-  // 缺失条目的放置步骤标为失效；其余（摇床）步骤正常；页面不白屏
+  // US-57 / BR-21：缺定义的 PLACE 建「未知」实例而非标失效；摇床正常；不白屏
   const timeline = await callLab<{ label: string; invalid: boolean }[]>(page, 'timeline')
   const flaskPlace = timeline.find((step) => step.label.includes('flask-250'))
-  expect(flaskPlace?.invalid).toBe(true)
+  expect(flaskPlace?.invalid).toBe(false)
   const shakerPlace = timeline.find((step) => step.label.includes('摇床'))
   expect(shakerPlace?.invalid).toBe(false)
+  const instances = await callLab<{ itemId: string }[]>(page, 'instances')
+  expect(instances.some((item) => item.itemId === 'flask-250')).toBe(true)
   await expect(page.locator('.toast, .replay-banner')).toHaveCount(0)
 })
 
