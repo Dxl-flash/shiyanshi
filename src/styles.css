@@ -389,6 +389,13 @@ input[type=color] { width: 42px; height: 28px; padding: 2px; background: #fff; b
 .modal-row .hint { font-size: 10px; color: var(--muted); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .modal-hint { font-size: 11px; color: var(--amber); margin-top: 10px; text-align: right; }
+/* 录制范围（US-59） */
+.rec-exclude { align-items: flex-start; }
+.rec-exclude-list {
+  flex: 1; display: flex; flex-wrap: wrap; gap: 6px 12px;
+  max-height: 72px; overflow-y: auto; min-width: 0;
+}
+.rec-exclude-item { width: auto !important; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .progress-track {
   position: relative; height: 24px; background: var(--panel-2); border-radius: 6px;
   overflow: hidden; margin-top: 16px; display: flex; align-items: center;

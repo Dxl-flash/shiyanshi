@@ -20,10 +20,14 @@ export interface RecordOptions {
   captions: boolean
   /** 动作 id → 自定义字幕（存档 captionOverrides）。 */
   captionOverrides?: Record<string, string>
-  /** 每步停留毫秒，默认 2000（D-39）。 */
+  /** 每步停留毫秒，默认 2000（D-39、US-64 可来自 config）。 */
   dwellMs?: number
   /** 0-based 步下标 → 该步规则表现最长 durationSec。 */
   effectDurationsByStep?: Map<number, number>
+  /** v1.1 US-59：起始步号（1-based，含该步）；默认 1。 */
+  startStep?: number
+  /** v1.1 US-59：排除的步号（1-based，与时间线 step 一致）。 */
+  excludeSteps?: number[]
   /** 进入某步时同步视觉表现；step 为已执行步数，elapsed 为录制时钟。 */
   onStep?: (step: number, elapsed: number) => void
   onProgress?: (ratio: number) => void
@@ -106,7 +110,8 @@ export function effectiveCaption(
 
 /**
  * 构建录制时间轴。已删除步骤跳过；停留 = max(dwellMs, 该步表现 duration)。
- * 导出供单元测试（TC-VIDEO-001～003）。
+ * v1.1：`startStep`/`excludeSteps` 只过滤本次导出，不改时间线（US-59、BR-23、D-80）。
+ * 导出供单元测试（TC-VIDEO-001～003、TC-V11-REC）。
  */
 export function buildTimeline(
   actions: Action[],
@@ -114,20 +119,27 @@ export function buildTimeline(
     captionOverrides?: Record<string, string>
     dwellMs?: number
     effectDurationsByStep?: Map<number, number>
+    startStep?: number
+    excludeSteps?: number[]
   } = {},
 ): { events: TimelineEvent[]; duration: number } {
   const dwellMs = Math.max(0, options.dwellMs ?? DEFAULT_DWELL_MS)
+  const startStep = Math.max(1, Math.floor(options.startStep ?? 1))
+  const exclude = new Set(options.excludeSteps ?? [])
   const events: TimelineEvent[] = []
   let at = 0
   actions.forEach((action, index) => {
     if (action.deleted) return
+    const step = index + 1
+    if (step < startStep) return
+    if (exclude.has(step)) return
     const effectSec = options.effectDurationsByStep?.get(index) ?? 0
     const holdMs = Math.max(dwellMs, effectSec * 1000)
     at += holdMs
     events.push({
       at,
       action,
-      step: index + 1,
+      step,
       label: effectiveCaption(action, options.captionOverrides),
       holdMs,
     })
@@ -155,10 +167,10 @@ export async function recordSession(options: RecordOptions): Promise<RecordResul
 
   const {
     actions, getStateAt, canvas, speed, captions,
-    captionOverrides, dwellMs, effectDurationsByStep, onStep, onProgress,
+    captionOverrides, dwellMs, effectDurationsByStep, startStep, excludeSteps, onStep, onProgress,
   } = options
   const { events, duration } = buildTimeline(actions, {
-    captionOverrides, dwellMs, effectDurationsByStep,
+    captionOverrides, dwellMs, effectDurationsByStep, startStep, excludeSteps,
   })
   if (events.length === 0) throw new Error('还没有可录制的操作，请先做几步实验')
 

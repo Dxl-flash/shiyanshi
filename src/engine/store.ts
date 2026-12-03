@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { ItemInstance, LabState, Snapshot } from '../types'
 import { ITEM_MAP } from '../data/items'
-import type { Action, Command, CommandResult, ContentPackIndex, DomainState, ReagentDef, RuntimeConfig } from '../domain/types'
-import { DEFAULT_CONFIG } from '../domain/types'
+import type { Action, Command, CommandResult, ContentPackIndex, DomainState, RecordingDefaults, ReagentDef, RuntimeConfig } from '../domain/types'
+import { DEFAULT_CONFIG, DEFAULT_RECORDING } from '../domain/types'
 import { DEFAULT_INDEX } from '../data/defaultPack'
 import { setCurrentIndex } from '../data/currentIndex'
 import { applyCatalog } from '../data/catalog'
@@ -91,6 +91,8 @@ export class LabStore {
   private pendingNotice: string | null = null
   /** 全局默认配置（config/app.json，BR-10/D-51）；仅空档（无动作）时应用。 */
   private globalConfig: RuntimeConfig | null = null
+  /** 录制弹窗默认值（US-64）：来自 app.json recording，不随方案存档。 */
+  private recordingDefaults: RecordingDefaults = { ...DEFAULT_RECORDING }
   /** 撤销/重做操作栈：普通命令记光标，删除/恢复/继续记结构快照。 */
   private opLog: Op[] = []
   private redoLog: Op[] = []
@@ -133,8 +135,13 @@ export class LabStore {
   useGlobalConfig(config: RuntimeConfig): void {
     this.globalConfig = { ...config }
     if (this.archive.actions.length === 0) {
-      this.config = { ...config }
+      // 存档 config 只保留约束两项；recording 是弹窗默认值（US-64），不进存档
+      this.config = {
+        constraintMode: config.constraintMode,
+        overflowPolicy: config.overflowPolicy,
+      }
     }
+    if (config.recording) this.recordingDefaults = { ...config.recording }
   }
 
   /** 把存档里的自定义试剂叠加进索引与界面目录（US-03/04、data-formats 2.4）。 */
@@ -170,9 +177,13 @@ export class LabStore {
     this.actions = this.archive.actions
     this.cursor = this.archive.cursor
     this.config = this.archive.config
-    // 空档（尚无动作）采用全局默认配置；有动作的存档保持其配置快照（BR-10）。
+    // 空档（尚无动作）采用全局默认配置的约束两项；有动作的存档保持其配置快照（BR-10）。
+    // recording 不进 this.config / 存档（US-64）。
     if (this.archive.actions.length === 0 && this.globalConfig) {
-      this.config = { ...this.globalConfig }
+      this.config = {
+        constraintMode: this.globalConfig.constraintMode,
+        overflowPolicy: this.globalConfig.overflowPolicy,
+      }
     }
     this.ruleSet = this.rawRuleSet
     this.opLog = []
@@ -698,6 +709,11 @@ export class LabStore {
 
   getConfig(): RuntimeConfig {
     return { ...this.config }
+  }
+
+  /** 录制弹窗默认值（US-64）：speed / holdSec / captions，来自全局 config。 */
+  getRecordingDefaults(): RecordingDefaults {
+    return { ...this.recordingDefaults }
   }
 
   instancesAt(step: number): ItemInstance[] {

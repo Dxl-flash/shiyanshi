@@ -6,6 +6,9 @@ interface Props {
   canvasRef: React.RefObject<HTMLCanvasElement>
 }
 
+/** 录制范围（US-59）：全部 / 自定义起点+排除；只影响本次导出（BR-23）。 */
+type RangeMode = 'all' | 'custom'
+
 export function Toolbar({ canvasRef }: Props) {
   const state = useLabState()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -13,6 +16,9 @@ export function Toolbar({ canvasRef }: Props) {
   const [speed, setSpeed] = useState(1)
   const [captions, setCaptions] = useState(true)
   const [dwellSec, setDwellSec] = useState(2)
+  const [rangeMode, setRangeMode] = useState<RangeMode>('all')
+  const [startStep, setStartStep] = useState(1)
+  const [excludeSteps, setExcludeSteps] = useState<ReadonlySet<number>>(() => new Set())
   const [recording, setRecording] = useState(false)
   const [progress, setProgress] = useState(0)
   const [message, setMessage] = useState('')
@@ -24,6 +30,29 @@ export function Toolbar({ canvasRef }: Props) {
       setTimeout(() => setMessage(''), 3000)
     }
   }, [])
+
+  const liveSteps = state.actions
+    .map((action, index) => ({ action, step: index + 1 }))
+    .filter(({ action }) => !action.deleted)
+
+  const openRecord = () => {
+    const defaults = labStore.getRecordingDefaults()
+    setSpeed(defaults.speed)
+    setCaptions(defaults.captions)
+    setDwellSec(defaults.holdSec)
+    setRangeMode('all')
+    setStartStep(1)
+    setExcludeSteps(new Set())
+    setShowRecord(true)
+  }
+
+  const recordableCount = liveSteps.filter(({ step }) => {
+    if (rangeMode === 'custom' && step < startStep) return false
+    if (rangeMode === 'custom' && excludeSteps.has(step)) return false
+    return true
+  }).length
+
+  const dwellOptions = [...new Set([1, dwellSec, 2, 3, 5])].sort((a, b) => a - b)
 
   const exportProject = () => {
     const blob = new Blob([labStore.exportData()], { type: 'application/json' })
@@ -65,6 +94,8 @@ export function Toolbar({ canvasRef }: Props) {
         captionOverrides: labStore.getCaptions(),
         dwellMs: dwellSec * 1000,
         effectDurationsByStep: labStore.effectDurationsByStep(),
+        startStep: rangeMode === 'custom' ? startStep : 1,
+        excludeSteps: rangeMode === 'custom' ? [...excludeSteps] : [],
         onStep: (step, elapsed) => labStore.syncEffectsForRecord(step, elapsed),
         onProgress: setProgress,
       })
@@ -77,6 +108,15 @@ export function Toolbar({ canvasRef }: Props) {
       setRecording(false)
       setTimeout(() => setMessage(''), 3000)
     }
+  }
+
+  const toggleExclude = (step: number) => {
+    setExcludeSteps((prev) => {
+      const next = new Set(prev)
+      if (next.has(step)) next.delete(step)
+      else next.add(step)
+      return next
+    })
   }
 
   return (
@@ -103,7 +143,7 @@ export function Toolbar({ canvasRef }: Props) {
             hidden
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importProject(f); e.target.value = '' }}
           />
-          <button className="btn primary" onClick={() => setShowRecord(true)} disabled={!canRecord()}>
+          <button className="btn primary" onClick={openRecord} disabled={!canRecord()}>
             录制教学视频
           </button>
         </div>
@@ -116,8 +156,66 @@ export function Toolbar({ canvasRef }: Props) {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">录制操作教学视频</div>
             <p className="modal-desc">
-              系统会按时间线自动回放你的全部操作并合成视频，导出的文件保存在浏览器下载目录。
+              系统会按时间线自动回放你的操作并合成视频；可选起点与排除步，只影响本次导出。
             </p>
+            <div className="modal-row">
+              <label>范围</label>
+              <label className="hint">
+                <input
+                  type="radio"
+                  name="rec-range"
+                  checked={rangeMode === 'all'}
+                  onChange={() => setRangeMode('all')}
+                />
+                {' '}全部步骤
+              </label>
+              <label className="hint">
+                <input
+                  type="radio"
+                  name="rec-range"
+                  checked={rangeMode === 'custom'}
+                  onChange={() => setRangeMode('custom')}
+                />
+                {' '}自定义
+              </label>
+            </div>
+            {rangeMode === 'custom' && (
+              <>
+                <div className="modal-row">
+                  <label htmlFor="rec-start">从第几步</label>
+                  <input
+                    id="rec-start"
+                    type="number"
+                    min={1}
+                    max={Math.max(1, state.actions.length)}
+                    value={startStep}
+                    onChange={(e) => {
+                      const n = Number(e.target.value)
+                      if (Number.isFinite(n)) setStartStep(Math.max(1, Math.min(state.actions.length || 1, Math.floor(n))))
+                    }}
+                    aria-label="起始步"
+                  />
+                  <span className="hint">步开始（含）</span>
+                </div>
+                <div className="modal-row rec-exclude">
+                  <label>排除步骤</label>
+                  <div className="rec-exclude-list" role="group" aria-label="排除步骤">
+                    {liveSteps.map(({ action, step }) => (
+                      <label key={action.id} className="hint rec-exclude-item">
+                        <input
+                          type="checkbox"
+                          aria-label={`排除第${step}步`}
+                          checked={excludeSteps.has(step)}
+                          onChange={() => toggleExclude(step)}
+                        />
+                        {' '}{step}
+                      </label>
+                    ))}
+                    {liveSteps.length === 0 && <span className="hint">无可选步骤</span>}
+                  </div>
+                </div>
+              </>
+            )}
             <div className="modal-row">
               <label>回放速度</label>
               <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="回放速度">
@@ -134,13 +232,18 @@ export function Toolbar({ canvasRef }: Props) {
             </div>
             <div className="modal-row">
               <label>每步停留</label>
-              <select value={dwellSec} onChange={(e) => setDwellSec(Number(e.target.value))} aria-label="每步停留秒数">
-                <option value={1}>1 秒</option>
-                <option value={2}>2 秒（默认）</option>
-                <option value={3}>3 秒</option>
-                <option value={5}>5 秒</option>
+              <select
+                value={dwellSec}
+                onChange={(e) => setDwellSec(Number(e.target.value))}
+                aria-label="每步停留秒数"
+              >
+                {dwellOptions.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec} 秒{sec === 2 ? '（默认）' : ''}
+                  </option>
+                ))}
               </select>
-              <span className="hint">操作后观众看清结果的时间</span>
+              <span className="hint">默认取 config 的 holdSec</span>
             </div>
             {recording && (
               <div className="progress-track">
@@ -153,13 +256,15 @@ export function Toolbar({ canvasRef }: Props) {
               <button
                 className="btn primary"
                 onClick={startRecording}
-                disabled={recording || !state.actions.some((a) => !a.deleted)}
+                disabled={recording || recordableCount === 0}
               >
                 {recording ? '合成中…' : '开始录制并导出'}
               </button>
             </div>
-            {!state.actions.some((a) => !a.deleted) && (
-              <div className="modal-hint">先做几步实验才能录制</div>
+            {recordableCount === 0 && (
+              <div className="modal-hint">
+                {liveSteps.length === 0 ? '先做几步实验才能录制' : '当前范围没有可录制的步骤'}
+              </div>
             )}
           </div>
         </div>

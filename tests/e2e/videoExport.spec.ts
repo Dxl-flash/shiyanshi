@@ -96,6 +96,41 @@ test('录制弹窗含每步停留选项（D-39 默认 2 秒）', async ({ page }
   await expect(page.getByRole('option', { name: /2 秒（默认）/ })).toBeAttached()
 })
 
+test('TC-V11-REC 录制范围：起点与排除只影响导出（US-59）', async ({ page }) => {
+  await ready(page)
+  const flask = await callLab<string>(page, 'place', 'flask-250', 300, 220)
+  await callLab(page, 'addLiquid', flask, 'lb-broth', 5)
+  await callLab(page, 'place', 'flask-125', 500, 220)
+  await callLab(page, 'place', 'flask-125', 620, 220)
+
+  const before = await callLab<{ id: string; deleted?: boolean }[]>(page, 'actions')
+  expect(before).toHaveLength(4)
+
+  await page.getByRole('button', { name: '录制教学视频' }).click()
+  await page.getByRole('radio', { name: /自定义/ }).check()
+  await expect(page.getByLabel('起始步')).toBeVisible()
+  await page.getByLabel('起始步').fill('2')
+  // 排除第 3 步
+  await page.getByLabel('排除第3步').check()
+
+  // 关闭弹窗（不真正导出）：时间线不变
+  await page.getByRole('button', { name: '取消' }).click()
+  const after = await callLab<{ id: string; deleted?: boolean }[]>(page, 'actions')
+  expect(after).toHaveLength(4)
+  expect(after.every((a) => !a.deleted)).toBe(true)
+  expect(after.map((a) => a.id)).toEqual(before.map((a) => a.id))
+})
+
+test('TC-V11-REC-003 每步停留默认来自 config holdSec（US-64）', async ({ page }) => {
+  await ready(page)
+  const flask = await callLab<string>(page, 'place', 'flask-250', 300, 220)
+  await callLab(page, 'addLiquid', flask, 'lb-broth', 5)
+  await page.getByRole('button', { name: '录制教学视频' }).click()
+  // 默认 app.json holdSec=2 → 弹窗初值 2
+  await expect(page.getByLabel('每步停留秒数')).toHaveValue('2')
+  await expect(page.getByText(/默认取 config 的 holdSec/)).toBeVisible()
+})
+
 test('TC-PERF-003 悬停步骤菜单反馈 <100 ms', async ({ page }) => {
   await ready(page)
   const flask = await callLab<string>(page, 'place', 'flask-250', 300, 220)

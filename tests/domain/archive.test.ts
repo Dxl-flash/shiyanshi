@@ -55,7 +55,9 @@ describe('旧存档 v1 迁移（TC-CHAR-MIG-001～005）', () => {
     expect(archive.formatVersion).toBe(2)
     expect(archive.name).toBe('未命名实验')
     expect(archive.ruleSetVersion).toBe('none')
-    expect(archive.config).toEqual(DEFAULT_CONFIG)
+    expect(archive.config.constraintMode).toBe(DEFAULT_CONFIG.constraintMode)
+    expect(archive.config.overflowPolicy).toBe(DEFAULT_CONFIG.overflowPolicy)
+    expect(archive.config.recording).toBeUndefined()
 
     const types = archive.actions.map((action) => action.type)
     expect(types).toContain('ADD_LIQUID')

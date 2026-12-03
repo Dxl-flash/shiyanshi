@@ -42,6 +42,14 @@ const ACTION_TYPES = new Set<string>([
   'SHAKE', 'CENTRIFUGE', 'INCUBATE',
 ])
 
+/** 存档只保留约束两项；`recording` 是全局弹窗默认值，不进方案（US-64、D-51）。 */
+function archiveConfig(config: RuntimeConfig): RuntimeConfig {
+  return {
+    constraintMode: config.constraintMode,
+    overflowPolicy: config.overflowPolicy,
+  }
+}
+
 export function createArchive(input: CreateArchiveInput): ArchiveV2 {
   const now = input.now ?? new Date().toISOString()
   return {
@@ -52,7 +60,7 @@ export function createArchive(input: CreateArchiveInput): ArchiveV2 {
     updatedAt: now,
     contentPack: { id: input.contentPack.packId, version: input.contentPack.packVersion },
     ruleSetVersion: input.ruleSetVersion ?? 'none',
-    config: input.config,
+    config: archiveConfig(input.config),
     customReagents: input.customReagents ?? [],
     actions: input.actions,
     captionOverrides: input.captionOverrides ?? {},
@@ -150,7 +158,7 @@ export function parseArchive(raw: unknown): ParseArchiveResult {
       updatedAt: raw.updatedAt as string,
       contentPack: { id: contentPack.id, version: contentPack.version },
       ruleSetVersion: raw.ruleSetVersion as string,
-      config: raw.config as RuntimeConfig,
+      config: archiveConfig(raw.config as RuntimeConfig),
       customReagents: raw.customReagents as ReagentDef[],
       actions,
       captionOverrides: raw.captionOverrides as Record<string, string>,

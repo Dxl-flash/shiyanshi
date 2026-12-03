@@ -169,14 +169,30 @@ export interface ContentPackIndex {
 export type ConstraintMode = 'block' | 'warn' | 'off'
 export type OverflowPolicy = 'partial' | 'block' | 'overflow'
 
+/** 录制默认值（app.json recording，US-64）；不写入方案存档，仅作弹窗初值。 */
+export interface RecordingDefaults {
+  speed: number
+  holdSec: number
+  captions: boolean
+}
+
 export interface RuntimeConfig {
   constraintMode: ConstraintMode
   overflowPolicy: OverflowPolicy
+  /** v1.1 可选；旧存档可无。 */
+  recording?: RecordingDefaults
+}
+
+export const DEFAULT_RECORDING: RecordingDefaults = {
+  speed: 1,
+  holdSec: 2,
+  captions: true,
 }
 
 export const DEFAULT_CONFIG: RuntimeConfig = {
   constraintMode: 'block',
   overflowPolicy: 'partial',
+  recording: { ...DEFAULT_RECORDING },
 }
 
 // ---------------------------------------------------------------------------

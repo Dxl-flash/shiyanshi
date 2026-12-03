@@ -80,6 +80,28 @@ describe('视频时间轴（TC-VIDEO-001～003）', () => {
     expect(events[0].holdMs).toBe(500)
   })
 
+  it('TC-V11-REC-002 起点步：只录 startStep 及之后（US-59）', () => {
+    const actions = [place('p1'), add('a2'), place('p3'), add('a4')]
+    const { events } = buildTimeline(actions, { startStep: 3 })
+    expect(events.map((e) => e.step)).toEqual([3, 4])
+    expect(events.map((e) => e.action.id)).toEqual(['p3', 'a4'])
+  })
+
+  it('TC-V11-REC-001 排除步：跳过 excludeSteps，不改 actions（BR-23）', () => {
+    const actions = [place('p1'), add('a2'), place('p3'), add('a4')]
+    const { events } = buildTimeline(actions, { excludeSteps: [2, 4] })
+    expect(events.map((e) => e.step)).toEqual([1, 3])
+    // 时间线本身不变
+    expect(actions).toHaveLength(4)
+    expect(actions.every((a) => !a.deleted)).toBe(true)
+  })
+
+  it('起点与排除组合', () => {
+    const actions = [place('p1'), add('a2'), place('p3'), add('a4'), place('p5')]
+    const { events } = buildTimeline(actions, { startStep: 2, excludeSteps: [3] })
+    expect(events.map((e) => e.step)).toEqual([2, 4, 5])
+  })
+
   it('摘要含 LABEL/WAIT/OBSERVE 关键字', () => {
     expect(summarize(act({
       id: 'x', type: 'LABEL', targetUid: 'u',
