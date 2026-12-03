@@ -131,3 +131,38 @@ test('V-10 3 支移液枪 + 1 个枪头盒', async ({ page }) => {
   await callLab(page, 'place', 'tipbox', 680, 300)
   await shot(page, 'v10-tools')
 })
+
+// —— v1.1 包 D 基线（US-60～63）——
+
+test('V-04b 开盖 vs 已盖并排（US-63）', async ({ page }) => {
+  await ready(page)
+  const openUid = await callLab<string>(page, 'place', 'flask-250', 380, 260)
+  const closedUid = await callLab<string>(page, 'place', 'flask-250', 560, 260)
+  // 左瓶：加液后开盖（初始开口）；右瓶：盖盖
+  await callLab(page, 'addLiquid', openUid, 'lb-broth', 80)
+  await callLab(page, 'toggleSeal', closedUid)
+  await callLab(page, 'addLiquid', closedUid, 'lb-broth', 80)
+  await shot(page, 'v04b-open-vs-closed')
+})
+
+test('V-11 移液管造型 + 底部移液管盒（US-60）', async ({ page }) => {
+  await ready(page)
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
+  const dock = await callLab<{ key: string; x: number; y: number; w: number; h: number }[]>(page, 'dock')
+  const box = await page.locator('canvas').boundingBox()
+  const pipetteBox = dock.find((entry) => entry.key === 'serological')!
+  await page.mouse.click(box!.x + pipetteBox.x + pipetteBox.w / 2, box!.y + pipetteBox.y + pipetteBox.h / 2)
+  await page.mouse.move(box!.x + 420, box!.y + 420)
+  await expect(page.locator('.sero-plug')).toBeVisible()
+  await expect(page.locator('.sero-tube')).toBeVisible()
+  await shot(page, 'v11-serological')
+})
+
+test('V-12 试剂瓶三档瓶身（US-61）', async ({ page }) => {
+  await ready(page)
+  // small=ampicillin、medium=pbs、large=lb-broth
+  await callLab(page, 'place', 'ampicillin', 340, 280)
+  await callLab(page, 'place', 'pbs', 480, 260)
+  await callLab(page, 'place', 'lb-broth', 640, 220)
+  await shot(page, 'v12-bottle-sizes')
+})

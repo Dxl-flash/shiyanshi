@@ -1,5 +1,6 @@
 import type {
   AnyDef,
+  BottleSize,
   ConsumableDef,
   ContainerDef,
   ContentPack,
@@ -10,6 +11,7 @@ import type {
   ToolDef,
 } from './types'
 import { buildCalibratedTable, cylinderGeometry } from './geometry'
+import { stockBottleDims } from './dimensions'
 
 /**
  * 内容包加载与校验（data-formats 1.8、BR-20）。
@@ -284,6 +286,9 @@ export function loadContentPack(raw: unknown): ContentPackLoadResult {
     if (!isNonEmptyString(item.color) || !/^#[0-9a-fA-F]{6}$/.test(item.color)) errors.push(`${label}: color 必须是 #RRGGBB`)
     if (!APPEARANCES.includes(String(item.appearance))) errors.push(`${label}: appearance 不合法`)
     if (!isFiniteNumber(item.bottleVolumeUl) || item.bottleVolumeUl <= 0) errors.push(`${label}: bottleVolumeUl 必须大于 0`)
+    if (item.bottleSize !== undefined && !['small', 'medium', 'large'].includes(String(item.bottleSize))) {
+      errors.push(`${label}: bottleSize 必须是 small/medium/large`)
+    }
     if (item.source !== 'builtin' && item.source !== 'custom') errors.push(`${label}: source 不合法`)
   })
 
@@ -392,7 +397,23 @@ export function buildIndex(pack: ContentPack, options: IndexOptions = {}): Conte
  * 内容包只写试剂、不写瓶时由索引构建自动补齐（US-07 只改配置即可用）；
  * 自定义试剂（data-formats 2.4）复用同一规则。
  */
+/** 瓶身视觉档缩放（US-61）：只改 outer 绘制尺寸，内腔几何与 capacityUl 不变。 */
+export function bottleSizeScale(size: BottleSize | undefined): number {
+  if (size === 'small') return 0.78
+  if (size === 'large') return 1.22
+  return 1
+}
+
 export function bottleDefForReagent(reagent: ReagentDef): ContainerDef {
+  const geometry = cylinderGeometry(reagent.bottleVolumeUl, 176, 2)
+  const scale = bottleSizeScale(reagent.bottleSize)
+  // outer 只驱动绘制包围盒；segments 仍按容量，守恒与液面不变（D-82）
+  const base = stockBottleDims(reagent.bottleVolumeUl)
+  const outer = {
+    heightMm: base.heightMm * scale,
+    baseDiameterMm: base.diameterMm * scale,
+    neckDiameterMm: base.diameterMm * 0.32,
+  }
   return {
     id: `bottle-${reagent.id}`,
     name: `${reagent.shortName}瓶`,
@@ -407,7 +428,7 @@ export function bottleDefForReagent(reagent: ReagentDef): ContainerDef {
     singleUse: 'none',
     stock: true,
     reagentId: reagent.id,
-    geometry: cylinderGeometry(reagent.bottleVolumeUl, 176, 2),
+    geometry: { ...geometry, outer },
   }
 }
 
@@ -421,9 +442,31 @@ export function buildIndexWithLegacy(pack: ContentPack): ContentPackIndex {
   const synthesized = pack.reagents
     .filter((reagent) => !stockIds.has(`bottle-${reagent.id}`))
     .map(bottleDefForReagent)
+
+  // 显式库存瓶：按试剂 bottleSize 缩放 outer（US-61、D-82；只影响绘制）
+  const reagentById = new Map(pack.reagents.map((item) => [item.id, item]))
+  const sized = pack.containers.map((container) => {
+    if (!container.stock || !container.reagentId) return container
+    const reagent = reagentById.get(container.reagentId)
+    const scale = bottleSizeScale(reagent?.bottleSize)
+    if (scale === 1 || !container.geometry.outer) return container
+    const { outer } = container.geometry
+    return {
+      ...container,
+      geometry: {
+        ...container.geometry,
+        outer: {
+          heightMm: outer.heightMm * scale,
+          baseDiameterMm: outer.baseDiameterMm * scale,
+          neckDiameterMm: outer.neckDiameterMm,
+        },
+      },
+    }
+  })
+
   const full: ContentPack = synthesized.length > 0
-    ? { ...pack, containers: [...pack.containers, ...synthesized] }
-    : pack
+    ? { ...pack, containers: [...sized, ...synthesized] }
+    : { ...pack, containers: sized }
 
   const legacyItemToDefId = new Map<string, string>()
   const defToLegacyItemId = new Map<string, string>()

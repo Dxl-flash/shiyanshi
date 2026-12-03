@@ -37,6 +37,7 @@ interface Props {
   onItemContextMenu: (uid: string, x: number, y: number) => void
   onSession: (session: Session) => void
   onRange: (valueUl: number) => void
+  onVolume: (valueUl: number) => void
   onNotice: (message: string) => void
   onPointer: (point: { x: number; y: number } | null) => void
   externalDragItem: string | null
@@ -57,7 +58,7 @@ export function LabCanvas({
   state, index, session, selectedUid, readOnly,
   onSelect, onDropItem, onMoveItem, onLoadDevice, onUnloadDevice,
   onAspirate, onDispense, onDispenseWaste, onDiscardTool, onDock, onPickPour, onPour,
-  onRequestSeal, onRequestLabel, onRequestDiscard, onItemContextMenu, onSession, onRange, onNotice, onPointer,
+  onRequestSeal, onRequestLabel, onRequestDiscard, onItemContextMenu, onSession, onRange, onVolume, onNotice, onPointer,
   externalDragItem, canvasRef, playheadTime,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -227,14 +228,23 @@ export function LabCanvas({
     const onWheel = (event: WheelEvent) => {
       if (readOnlyRef.current) return
       const current = sessionRef.current
-      if (current.tool !== 'pipette') return
-      event.preventDefault()
-      const step = event.deltaY < 0 ? 10 : -10
-      onRange(current.pipettes[current.activePipetteId].rangeUl + step)
+      // 移液枪调量程；移液管/注射器调取液量（US-62、D-81）
+      if (current.tool === 'pipette') {
+        event.preventDefault()
+        const step = event.deltaY < 0 ? 10 : -10
+        onRange(current.pipettes[current.activePipetteId].rangeUl + step)
+        return
+      }
+      if (current.tool === 'serological' || current.tool === 'syringe') {
+        event.preventDefault()
+        const step = event.deltaY < 0 ? 100 : -100
+        const base = current.tool === 'serological' ? current.serological.volumeUl : current.syringe.volumeUl
+        onVolume(base + step)
+      }
     }
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [canvasRef, onRange])
+  }, [canvasRef, onRange, onVolume])
 
   useEffect(() => () => {
     if (pourTimerRef.current) window.clearInterval(pourTimerRef.current)

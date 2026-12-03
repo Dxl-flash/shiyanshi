@@ -71,8 +71,10 @@ export function ToolCursor({ session, x, y }: Props) {
     return (
       <div className="tool-cursor" style={{ left: x, top: y }} aria-hidden="true">
         <div className="sero-body">
-          <div className="sero-bulb" />
+          {/* 一次性血清移液管：细长管 + 顶端棉塞色环，非胶头滴管（US-60） */}
+          <div className="sero-plug" />
           <div className={seroUsed ? 'sero-tube used' : 'sero-tube'}>
+            <span className="sero-grad" />
             <span className="sero-liquid" style={color ? { background: color } : undefined} />
           </div>
         </div>

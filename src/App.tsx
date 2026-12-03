@@ -457,6 +457,7 @@ export default function App() {
             onItemContextMenu={(uid, x, y) => setContextMenu({ uid, x, y })}
             onSession={setSession}
             onRange={onRange}
+            onVolume={onVolume}
             onNotice={notice}
             onPointer={setPointer}
             externalDragItem={externalDragItem}

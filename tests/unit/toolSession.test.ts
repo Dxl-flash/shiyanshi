@@ -154,22 +154,24 @@ describe('移液管、注射器、滤器（TC-UNIT-SINGLE-006～007）', () => {
   })
 })
 
-describe('移液管与注射器弃去（spec 5.4 流程 D）', () => {
-  it('移液管排空后可弃去，有余液时被阻止', () => {
+describe('移液管与注射器弃去（spec 5.4 流程 D；US-60 回选择）', () => {
+  it('移液管排空后可弃去并回「选择」，有余液时被阻止', () => {
     let session = takeSerological(selectTool(createSession(index), 'serological'), index)
     session = aspirate(session, source)
-    // 还有余液：不能弃去。
+    // 还有余液：不能弃去，工具不变。
     expect(discardSerological(session).serological.state).toBe('new')
+    expect(discardSerological(session).tool).toBe('serological')
     expect(discardSerological(session).message).toContain('还有液体')
-    // 排空后：可以弃去。
+    // 排空后：可以弃去，回选择工具（US-60）。
     session = dispensed(session, 1000)
     const discarded = discardSerological(session)
     expect(discarded.serological.state).toBe('none')
     expect(discarded.serological.mark).toBeNull()
+    expect(discarded.tool).toBe('select')
     expect(discarded.message).toContain('已弃去')
   })
 
-  it('注射器弃去时滤器一并弃去', () => {
+  it('注射器弃去时滤器一并弃去并回「选择」', () => {
     let session = takeSyringe(selectTool(createSession(index), 'syringe'), index)
     session = takeFilter(session)
     session = aspirate(session, source)
@@ -178,6 +180,7 @@ describe('移液管与注射器弃去（spec 5.4 流程 D）', () => {
     expect(discarded.syringe.state).toBe('none')
     expect(discarded.syringe.filter).toBe('none')
     expect(discarded.syringe.held).toBeNull()
+    expect(discarded.tool).toBe('select')
   })
 })
 

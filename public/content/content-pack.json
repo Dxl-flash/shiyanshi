@@ -4,13 +4,13 @@
   "packVersion": "1.0.0",
   "name": "默认生物实验内容包",
   "reagents": [
-    { "id": "lb-broth", "name": "LB 液体培养基", "shortName": "LB培养基", "color": "#d9c98a", "appearance": "clear", "bottleVolumeUl": 500000, "source": "builtin", "desc": "细菌液体培养基，淡黄色澄清" },
-    { "id": "pbs", "name": "PBS 缓冲液", "shortName": "PBS", "color": "#cfe6f5", "appearance": "clear", "bottleVolumeUl": 500000, "source": "builtin", "desc": "磷酸盐缓冲液，无色透明" },
-    { "id": "ampicillin", "name": "氨苄青霉素", "shortName": "氨苄", "color": "#e6cf9f", "appearance": "clear", "bottleVolumeUl": 100000, "source": "builtin", "desc": "抗生素母液，常用于抗性筛选" },
-    { "id": "water", "name": "无菌蒸馏水", "shortName": "蒸馏水", "color": "#d8ecf7", "appearance": "clear", "bottleVolumeUl": 500000, "source": "builtin", "desc": "无菌去离子水" },
-    { "id": "phenol-red", "name": "酚红指示剂", "shortName": "酚红", "color": "#e5a0a8", "appearance": "clear", "bottleVolumeUl": 100000, "source": "builtin", "desc": "pH 指示剂，酸性偏黄碱性偏红" },
-    { "id": "trypsin", "name": "胰蛋白酶", "shortName": "胰酶", "color": "#d7e3b8", "appearance": "clear", "bottleVolumeUl": 100000, "source": "builtin", "desc": "消化酶，用于细胞传代" },
-    { "id": "dmem", "name": "DMEM 完全培养基", "shortName": "DMEM", "color": "#e0b98f", "appearance": "clear", "bottleVolumeUl": 500000, "source": "builtin", "desc": "动物细胞培养基，含血清呈淡红色" }
+    { "id": "lb-broth", "name": "LB 液体培养基", "shortName": "LB培养基", "color": "#d9c98a", "appearance": "clear", "bottleVolumeUl": 500000, "bottleSize": "large", "source": "builtin", "desc": "细菌液体培养基，淡黄色澄清" },
+    { "id": "pbs", "name": "PBS 缓冲液", "shortName": "PBS", "color": "#cfe6f5", "appearance": "clear", "bottleVolumeUl": 500000, "bottleSize": "medium", "source": "builtin", "desc": "磷酸盐缓冲液，无色透明" },
+    { "id": "ampicillin", "name": "氨苄青霉素", "shortName": "氨苄", "color": "#e6cf9f", "appearance": "clear", "bottleVolumeUl": 100000, "bottleSize": "small", "source": "builtin", "desc": "抗生素母液，常用于抗性筛选" },
+    { "id": "water", "name": "无菌蒸馏水", "shortName": "蒸馏水", "color": "#d8ecf7", "appearance": "clear", "bottleVolumeUl": 500000, "bottleSize": "large", "source": "builtin", "desc": "无菌去离子水" },
+    { "id": "phenol-red", "name": "酚红指示剂", "shortName": "酚红", "color": "#e5a0a8", "appearance": "clear", "bottleVolumeUl": 100000, "bottleSize": "small", "source": "builtin", "desc": "pH 指示剂，酸性偏黄碱性偏红" },
+    { "id": "trypsin", "name": "胰蛋白酶", "shortName": "胰酶", "color": "#d7e3b8", "appearance": "clear", "bottleVolumeUl": 100000, "bottleSize": "small", "source": "builtin", "desc": "消化酶，用于细胞传代" },
+    { "id": "dmem", "name": "DMEM 完全培养基", "shortName": "DMEM", "color": "#e0b98f", "appearance": "clear", "bottleVolumeUl": 500000, "bottleSize": "medium", "source": "builtin", "desc": "动物细胞培养基，含血清呈淡红色" }
   ],
   "seals": [
     { "id": "screw-cap", "name": "螺旋盖", "visual": "screwCap", "singleUse": false },

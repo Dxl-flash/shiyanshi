@@ -14,6 +14,9 @@ export type ToolKind = 'pipette' | 'serologicalPipette' | 'syringe'
 export type ConsumableKind = 'pipetteTip' | 'filter'
 export type SealState = 'open' | 'closed'
 
+/** 库存瓶瓶身视觉档（US-61、D-82）：只影响绘制尺寸，不改 capacityUl/守恒。 */
+export type BottleSize = 'small' | 'medium' | 'large'
+
 export interface ReagentDef {
   id: string
   name: string
@@ -21,6 +24,8 @@ export interface ReagentDef {
   color: string
   appearance: Appearance
   bottleVolumeUl: number
+  /** v1.1 可选；缺省 medium。 */
+  bottleSize?: BottleSize
   source: 'builtin' | 'custom'
   desc?: string
 }

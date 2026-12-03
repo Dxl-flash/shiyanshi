@@ -179,21 +179,31 @@ button, input, select { font-family: inherit; }
   position: absolute; left: 2px; bottom: 1px; width: 4px; height: 14px;
   border-radius: 1px; opacity: .95;
 }
-.sero-body { position: absolute; left: -5px; bottom: 0; width: 10px; height: 158px; }
-.sero-bulb {
-  position: absolute; left: -4px; top: 0; width: 18px; height: 30px;
-  border-radius: 9px 9px 6px 6px; background: rgba(226, 236, 244, .85);
+/* 一次性血清移液管（US-60）：细长管 + 顶端色环，不是胶头滴管 */
+.sero-body { position: absolute; left: -6px; bottom: 0; width: 12px; height: 168px; }
+.sero-plug {
+  position: absolute; left: 2px; top: 0; width: 8px; height: 14px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(180deg, #c45c4a 0%, #c45c4a 55%, #e8edf2 55%);
   border: 1px solid var(--line-strong);
 }
 .sero-tube {
-  position: absolute; left: 0; top: 28px; width: 10px; height: 130px;
-  background: rgba(232, 240, 246, .75);
+  position: absolute; left: 1px; top: 12px; width: 10px; height: 156px;
+  background: rgba(232, 240, 246, .78);
   border: 1px solid var(--line-strong);
-  border-radius: 0 0 4px 4px;
-  clip-path: polygon(0 0, 100% 0, 72% 100%, 28% 100%);
+  border-radius: 0 0 3px 3px;
+  clip-path: polygon(0 0, 100% 0, 68% 100%, 32% 100%);
   overflow: hidden;
 }
-.sero-liquid { position: absolute; left: 1px; bottom: 0; width: 8px; height: 70%; opacity: .9; }
+.sero-grad {
+  position: absolute; left: 2px; top: 8px; width: 6px; height: 70%;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 10px,
+    rgba(74, 85, 99, .35) 10px 11px
+  );
+}
+.sero-liquid { position: absolute; left: 1px; bottom: 0; width: 8px; height: 55%; opacity: .9; }
 .sero-tube.used { filter: saturate(.45) brightness(.85); }
 .syringe-body { position: absolute; left: -11px; bottom: 0; width: 22px; height: 96px; }
 .syringe-plunger {

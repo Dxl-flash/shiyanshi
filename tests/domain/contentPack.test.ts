@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadContentPack } from '../../src/domain/contentPack'
+import { buildIndexWithLegacy, loadContentPack } from '../../src/domain/contentPack'
 import { DEFAULT_PACK } from '../../src/data/defaultPack'
 
 /** TC-API-CP-001～005：针对正式首版内容包（public/content/content-pack.json）。 */
@@ -49,6 +49,22 @@ describe('内容包首版数据（TC-API-CP-001）', () => {
     const stock = DEFAULT_PACK.containers.filter((item) => item.stock)
     expect(stock.length).toBe(7)
     for (const bottle of stock) expect(bottle.initialSealState).toBe('closed')
+  })
+
+  it('bottleSize 三档缩放 outer，容量与内腔不变（US-61、D-82）', () => {
+    const index = buildIndexWithLegacy(DEFAULT_PACK)
+    const small = index.containers.get('bottle-ampicillin')!
+    const medium = index.containers.get('bottle-pbs')!
+    const large = index.containers.get('bottle-lb-broth')!
+    // 守恒语义不变
+    expect(small.capacityUl).toBe(100_000)
+    expect(medium.capacityUl).toBe(500_000)
+    expect(large.capacityUl).toBe(500_000)
+    expect(small.geometry.segments).toEqual(DEFAULT_PACK.containers.find((c) => c.id === 'bottle-ampicillin')!.geometry.segments)
+    // 视觉尺寸有档差
+    const h = (b: typeof small) => b.geometry.outer!.heightMm
+    expect(h(small)).toBeLessThan(h(medium))
+    expect(h(large)).toBeGreaterThan(h(medium))
   })
 })
 

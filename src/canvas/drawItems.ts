@@ -276,11 +276,25 @@ function drawFlask({ ctx, instance, x, y, time, runningDevice, lift = false, onL
   ctx.lineWidth = 1
   innerPath()
   ctx.stroke()
-  // 瓶口高光
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'
-  ctx.beginPath()
-  ctx.ellipse(cx, rimY, halfNeck, topRy, 0, Math.PI, Math.PI * 2)
-  ctx.fill()
+  // 瓶口：开盖时画深色敞口，盖盖时由盖子遮住（US-63）
+  if (!instance.capped) {
+    ctx.fillStyle = 'rgba(30, 45, 58, 0.55)'
+    ctx.beginPath()
+    ctx.ellipse(cx, rimY, halfNeck * 0.92, topRy * 0.92, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(20, 30, 40, 0.45)'
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255,255,255,0.2)'
+    ctx.beginPath()
+    ctx.ellipse(cx, rimY - 1, halfNeck * 0.7, topRy * 0.55, 0, Math.PI, Math.PI * 2)
+    ctx.fill()
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'
+    ctx.beginPath()
+    ctx.ellipse(cx, rimY, halfNeck, topRy, 0, Math.PI, Math.PI * 2)
+    ctx.fill()
+  }
   // 刻度
   ctx.strokeStyle = 'rgba(45, 70, 90, 0.35)'
   ctx.lineWidth = 1
@@ -524,12 +538,20 @@ function drawTube({ ctx, instance, x, y, time, runningDevice, lift = false, onLa
   ctx.lineTo(x + w / 2, y + h)
   ctx.lineTo(x + w - 1, y + h - coneH); ctx.lineTo(x + w - 1, y + bodyTop)
   ctx.stroke()
-  // 螺旋盖
-  ctx.fillStyle = instance.capped ? '#78a8c4' : 'rgba(160, 190, 210, 0.85)'
-  roundedRect(ctx, x, y + 2, w, capH, 2.5)
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(45, 70, 90, 0.35)'; ctx.lineWidth = 1
-  roundedRect(ctx, x, y + 2, w, capH, 2.5); ctx.stroke()
+  // 封口：盖盖=实心螺旋盖；开盖=敞口深色（US-63）
+  if (instance.capped) {
+    ctx.fillStyle = '#78a8c4'
+    roundedRect(ctx, x, y + 2, w, capH, 2.5)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(45, 70, 90, 0.35)'; ctx.lineWidth = 1
+    roundedRect(ctx, x, y + 2, w, capH, 2.5); ctx.stroke()
+  } else {
+    ctx.fillStyle = 'rgba(30, 45, 58, 0.5)'
+    roundedRect(ctx, x + w * 0.18, y + 3, w * 0.64, capH * 0.55, 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(45, 70, 90, 0.4)'; ctx.lineWidth = 1
+    roundedRect(ctx, x + w * 0.18, y + 3, w * 0.64, capH * 0.55, 2); ctx.stroke()
+  }
   ctx.restore()
   label(ctx, ITEM_MAP[instance.itemId].shortName, x, y + h + 12, w)
   return { w, h }
@@ -635,11 +657,20 @@ function drawBottle({ ctx, instance, x, y, lift = false, onLayer }: DrawArgs) {
   ctx.strokeStyle = 'rgba(45, 70, 90, 0.4)'; ctx.lineWidth = 1.3
   roundedRect(ctx, x + inset, shoulderY, w - inset * 2, y + h - shoulderY - 3, w * 0.16)
   ctx.stroke()
-  // GL45 螺旋盖
-  ctx.fillStyle = '#6d8291'
-  roundedRect(ctx, x + w / 2 - capW / 2, y + 2, capW, capH, 3); ctx.fill()
-  ctx.strokeStyle = 'rgba(45, 70, 90, 0.45)'; ctx.lineWidth = 1
-  roundedRect(ctx, x + w / 2 - capW / 2, y + 2, capW, capH, 3); ctx.stroke()
+  // GL45 螺旋盖：开盖时改为敞口（US-63）
+  if (instance.capped) {
+    ctx.fillStyle = '#6d8291'
+    roundedRect(ctx, x + w / 2 - capW / 2, y + 2, capW, capH, 3); ctx.fill()
+    ctx.strokeStyle = 'rgba(45, 70, 90, 0.45)'; ctx.lineWidth = 1
+    roundedRect(ctx, x + w / 2 - capW / 2, y + 2, capW, capH, 3); ctx.stroke()
+  } else {
+    ctx.fillStyle = 'rgba(30, 45, 58, 0.55)'
+    ctx.beginPath()
+    ctx.ellipse(x + w / 2, y + 6, capW * 0.38, capH * 0.28, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(45, 70, 90, 0.4)'; ctx.lineWidth = 1
+    ctx.stroke()
+  }
   // 标签
   const labelH = Math.max(18, h * 0.2)
   const labelY = shoulderY + (y + h - shoulderY - labelH) * 0.4

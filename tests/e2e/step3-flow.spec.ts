@@ -317,7 +317,7 @@ test('移液管与注射器排空后点弃去区可弃去（spec 5.4 流程 D）
   await openBottle(page, lbUid)
   const box = await canvasBox(page)
 
-  // 移液管：取用 → 吸液 → 排空 → 点弃去区。
+  // 移液管：取用 → 吸液 → 排空 → 点弃去区 → 回「选择」（US-60），底部盒仍在。
   await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
   await clickDock(page, 'serological')
   await page.mouse.click(box.x + 356, box.y + 224)
@@ -325,9 +325,12 @@ test('移液管与注射器排空后点弃去区可弃去（spec 5.4 流程 D）
   await page.mouse.move(box.x + 250, box.y + 420)
   await expect(page.locator('.floating-hint')).toContainText('使用中 ·')
   await clickWaste(page)
-  await expect(page.locator('.floating-hint')).toContainText('移液管：未取')
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
+  // 底部取用点模型不消失（D-74）
+  await expect(page.locator('canvas')).toBeVisible()
 
-  // 注射器：取用 → 吸液 → 排空 → 点弃去区（滤器一并弃去）。
+  // 注射器：取用 → 吸液 → 排空 → 点弃去区（滤器一并弃去，回选择）。
   await page.locator('.toolrail-list').getByRole('button', { name: '注射器' }).click()
   await clickDock(page, 'syringe')
   await clickDock(page, 'filter')
@@ -336,7 +339,8 @@ test('移液管与注射器排空后点弃去区可弃去（spec 5.4 流程 D）
   await page.mouse.move(box.x + 250, box.y + 420)
   await expect(page.locator('.floating-hint')).toContainText('注射器：已使用')
   await clickWaste(page)
-  await expect(page.locator('.floating-hint')).toContainText('注射器：未取')
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
 })
 
 test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) => {

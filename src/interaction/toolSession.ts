@@ -174,25 +174,27 @@ export function discardTip(session: Session): Session {
   }
 }
 
-/** 弃去移液管（点弃去区，spec 5.4 流程 D）。 */
+/** 弃去移液管（点弃去区，spec 5.4 流程 D；US-60：回「选择」，底部取用点不消失）。 */
 export function discardSerological(session: Session): Session {
   if (session.serological.held && session.serological.held.volumeUl > EPS) {
     return { ...session, message: '移液管里还有液体，请先排空或排入弃去区' }
   }
   return {
     ...session,
+    tool: 'select',
     serological: { ...session.serological, state: 'none', held: null, mark: null },
     message: '移液管已弃去',
   }
 }
 
-/** 弃去注射器（连同滤器，spec 5.4 流程 D）。 */
+/** 弃去注射器（连同滤器，spec 5.4 流程 D；US-60：回「选择」）。 */
 export function discardSyringe(session: Session): Session {
   if (session.syringe.held && session.syringe.held.volumeUl > EPS) {
     return { ...session, message: '注射器里还有液体，请先排空或排入弃去区' }
   }
   return {
     ...session,
+    tool: 'select',
     syringe: { ...session.syringe, state: 'none', held: null, filter: 'none' },
     message: '注射器已弃去',
   }
