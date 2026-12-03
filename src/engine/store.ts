@@ -19,10 +19,19 @@ import { executeCommand } from '../domain/commands'
 import { replay, type VisualEffectWithStep } from '../domain/replay'
 import {
   EMPTY_RULE_SET,
+  loadRuleSet,
   loadRuleSetFromUrl,
   validateRuleReagents,
+  type RuleDef,
   type RuleSet,
 } from '../domain/rules'
+import {
+  clearLocalRuleSet,
+  hasLocalRuleSet,
+  loadLocalRuleSet,
+  nextLocalRuleSetVersion,
+  saveLocalRuleSet,
+} from '../domain/localRules'
 import { clearAllEffects, startEffect } from '../canvas/effects'
 import { legacyItemIdForDef, resolveLegacyItemId } from '../domain/contentPack'
 import { createArchive, emptyArchive, parseArchive, serializeArchive, type ArchiveV2 } from '../domain/archive'
@@ -103,6 +112,8 @@ export class LabStore {
   private globalConfig: RuntimeConfig | null = null
   /** 录制弹窗默认值（US-64）：来自 app.json recording，不随方案存档。 */
   private recordingDefaults: RecordingDefaults = { ...DEFAULT_RECORDING }
+  /** 规则来源（US-55）：local=本地覆盖，file=站点文件，none=空。 */
+  private ruleSource: 'local' | 'file' | 'none' = 'none'
   /** 撤销/重做操作栈：普通命令记光标，删除/恢复/继续记结构快照。 */
   private opLog: Op[] = []
   private redoLog: Op[] = []
@@ -937,18 +948,106 @@ export class LabStore {
     this.recompute()
   }
 
-  /** 从站点 rules/rules.json 读取规则；失败时保持空规则集并提示（BR-20）。 */
+  /**
+   * 加载规则：本地覆盖优先（BR-22、D-77），否则站点 rules.json；
+   * 失败时保持空规则集并提示（BR-20）。
+   */
   async loadRulesFromUrl(url = `${import.meta.env.BASE_URL}rules/rules.json`) {
-    const result = await loadRuleSetFromUrl(url)
-    const previousVersion = this.archive.ruleSetVersion
-    this.rawRuleSet = result.ruleSet
+    const local = loadLocalRuleSet()
+    let ruleSet: RuleSet
+    let errors: string[]
+    let source: 'local' | 'file' | 'none'
+    if (local) {
+      const parsed = loadRuleSet(local)
+      // 本地键结构已同构；loadRuleSet 再跑一遍校验，坏键回退文件
+      if (parsed.errors.filter((e) => !e.startsWith('E-012')).length === 0 && parsed.ruleSet.rules.length >= 0) {
+        ruleSet = local.rules ? { ...local, rules: parsed.ruleSet.rules } : parsed.ruleSet
+        // 保留本地 version；结构错误则回退
+        if (local.formatVersion === 1 && Array.isArray(local.rules)) {
+          ruleSet = { ...local, rules: parsed.ruleSet.rules }
+          errors = parsed.errors
+          source = 'local'
+        } else {
+          ruleSet = parsed.ruleSet
+          errors = parsed.errors
+          source = 'file'
+        }
+      } else {
+        const fileResult = await loadRuleSetFromUrl(url)
+        ruleSet = fileResult.ruleSet
+        errors = [...fileResult.errors, '本地规则集损坏，已回退站点规则文件']
+        source = 'file'
+      }
+    } else {
+      const fileResult = await loadRuleSetFromUrl(url)
+      ruleSet = fileResult.ruleSet
+      errors = fileResult.errors
+      source = fileResult.errors.length > 0 && fileResult.ruleSet.ruleSetVersion === 'none' ? 'none' : 'file'
+    }
+    this.rawRuleSet = ruleSet
+    this.ruleSource = source
     this.revalidateRules()
-    const notices: string[] = [...result.errors]
-    if (previousVersion !== 'none' && previousVersion !== result.ruleSet.ruleSetVersion) {
-      notices.push(`存档使用的规则集版本是 ${previousVersion}，当前规则集是 ${result.ruleSet.ruleSetVersion}`)
+    const previousVersion = this.archive.ruleSetVersion
+    const notices: string[] = [...errors]
+    if (previousVersion !== 'none' && previousVersion !== ruleSet.ruleSetVersion) {
+      notices.push(`存档使用的规则集版本是 ${previousVersion}，当前规则集是 ${ruleSet.ruleSetVersion}`)
     }
     if (notices.length > 0) this.pendingNotice = notices.join('；')
     this.recompute()
+  }
+
+  /** 当前生效的原始规则集（未按试剂表过滤前的 raw，供界面展示）。 */
+  getRawRuleSet(): RuleSet {
+    return { ...this.rawRuleSet, rules: [...this.rawRuleSet.rules] }
+  }
+
+  getRuleSource(): 'local' | 'file' | 'none' {
+    return this.ruleSource
+  }
+
+  /**
+   * 保存整份规则集到本地覆盖（US-55）。
+   * 校验失败不写盘；成功则递增 local 版本并立即生效。
+   */
+  saveRuleSetFromEditor(rules: RuleDef[]): { ok: boolean; message: string; errors?: string[] } {
+    const candidate = {
+      formatVersion: 1 as const,
+      ruleSetVersion: nextLocalRuleSetVersion(
+        hasLocalRuleSet() ? (loadLocalRuleSet()?.ruleSetVersion ?? 'local-0') : 'local-0',
+      ),
+      rules,
+    }
+    const known = new Set<string>(this.index.reagents.keys())
+    for (const reagent of this.archive.customReagents) known.add(reagent.id)
+    const parsed = loadRuleSet(candidate, known)
+    // 结构/试剂错误：不写盘
+    const fatal = parsed.errors.filter((e) => !e.startsWith('E-012'))
+    if (fatal.length > 0) {
+      return { ok: false, message: '校验未通过，未保存', errors: parsed.errors }
+    }
+    const toSave: RuleSet = {
+      formatVersion: 1,
+      ruleSetVersion: candidate.ruleSetVersion,
+      rules: parsed.ruleSet.rules,
+    }
+    saveLocalRuleSet(toSave)
+    this.rawRuleSet = toSave
+    this.ruleSource = 'local'
+    this.revalidateRules()
+    this.recompute()
+    return { ok: true, message: `已保存 ${toSave.rules.length} 条规则（${toSave.ruleSetVersion}）` }
+  }
+
+  /** 恢复默认：清本地覆盖，重新加载站点 rules.json（US-65）。 */
+  async restoreDefaultRules(): Promise<{ ok: boolean; message: string }> {
+    clearLocalRuleSet()
+    await this.loadRulesFromUrl()
+    return { ok: true, message: this.ruleSource === 'local' ? '恢复失败，仍为本地规则' : '已恢复站点默认规则' }
+  }
+
+  /** 导出当前规则集 JSON 文本（US-65）。 */
+  exportRulesJson(): string {
+    return JSON.stringify(this.rawRuleSet, null, 2)
   }
 
   consumeNotice(): string | null {

@@ -93,3 +93,35 @@ test('TC-E2E-004 剧本四：变色在操作步出现；无变化+提示；删�
   expect(colorAfterRestore).not.toBeNull()
   expect(colorAfterRestore!.color).toBe('#d64545')
 })
+
+test('TC-V11-RULE 规则界面：打开、新建保存到本地、列表出现（US-55）', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept())
+  await page.goto('/')
+  await expect(page.getByText('虚拟生物实验台')).toBeVisible()
+  await page.waitForFunction(() => Boolean((window as unknown as { __labTest?: unknown }).__labTest))
+
+  await page.getByRole('button', { name: '规则', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '反应规则' })).toBeVisible()
+  await expect(page.getByText(/来源：/)).toBeVisible()
+
+  await page.getByRole('button', { name: '＋ 新建规则' }).click()
+  await page.getByLabel('名称').fill('界面规则测试')
+  await page.getByLabel('试剂 id').fill('lb-broth')
+  await page.getByLabel('目标须含').fill('pbs')
+  await page.getByRole('button', { name: '保存' }).click()
+
+  await expect(page.getByText('界面规则测试')).toBeVisible()
+  await expect(page.getByText(/已保存/)).toBeVisible()
+  // 来源变为本地
+  await expect(page.getByText(/来源：本地已修改/)).toBeVisible()
+
+  // 本地键存在
+  const hasLocal = await page.evaluate(() => localStorage.getItem('biolab-rules-user-v1') !== null)
+  expect(hasLocal).toBe(true)
+
+  // 恢复默认
+  await page.getByRole('button', { name: '恢复默认' }).click()
+  await expect(page.getByText(/已恢复|恢复失败/)).toBeVisible()
+  const afterRestore = await page.evaluate(() => localStorage.getItem('biolab-rules-user-v1'))
+  expect(afterRestore).toBeNull()
+})

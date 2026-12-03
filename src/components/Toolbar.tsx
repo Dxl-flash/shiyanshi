@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { labStore, useLabState } from '../engine/store'
 import { canRecord, downloadBlob, recordSession } from '../recorder/recorder'
+import { RulesPanel } from './RulesPanel'
 
 interface Props {
   canvasRef: React.RefObject<HTMLCanvasElement>
@@ -13,6 +14,7 @@ export function Toolbar({ canvasRef }: Props) {
   const state = useLabState()
   const fileRef = useRef<HTMLInputElement>(null)
   const [showRecord, setShowRecord] = useState(false)
+  const [showRules, setShowRules] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [captions, setCaptions] = useState(true)
   const [dwellSec, setDwellSec] = useState(2)
@@ -143,6 +145,7 @@ export function Toolbar({ canvasRef }: Props) {
             hidden
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importProject(f); e.target.value = '' }}
           />
+          <button className="btn ghost" onClick={() => setShowRules(true)}>规则</button>
           <button className="btn primary" onClick={openRecord} disabled={!canRecord()}>
             录制教学视频
           </button>
@@ -150,6 +153,8 @@ export function Toolbar({ canvasRef }: Props) {
       </header>
 
       {message && <div className="toast">{message}</div>}
+
+      {showRules && <RulesPanel onClose={() => setShowRules(false)} />}
 
       {showRecord && (
         <div className="modal-backdrop" onClick={() => !recording && setShowRecord(false)}>
