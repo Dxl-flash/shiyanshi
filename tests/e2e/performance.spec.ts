@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test.use({ video: 'on' })
-test.setTimeout(60_000)
+test.use({ video: 'off' })
+test.setTimeout(180_000)
 
 interface LabTestApi {
   place: (itemId: string, x: number, y: number) => string
@@ -10,14 +10,23 @@ interface LabTestApi {
   startDevice: (uid: string) => unknown
 }
 
-/** TC-PERF-001：50 实例 + 1 台运行设备，渲染每帧耗时 ≤16 ms。 */
-test('TC-PERF-001 50 实例 + 运行设备帧耗时', async ({ page }) => {
-  test.setTimeout(90_000)
+interface PerfMetrics {
+  count: number
+  avg: number
+  p95: number
+  max: number
+  sampleMs: number
+  memSamples: number[]
+  memGrowthBytes: number | null
+}
+
+/** TC-PERF-001 / TC-V11-ENG-002：50 实例 + 1 台运行设备，连续 60 s 帧耗时与内存。 */
+test('TC-PERF-001 50 实例 + 运行设备帧耗时（60 s + 内存）', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('虚拟生物实验台')).toBeVisible()
   await page.waitForFunction(() => Boolean((window as unknown as { __labTest?: unknown }).__labTest))
 
-  const metrics = await page.evaluate(async () => {
+  const metrics = await page.evaluate(async (): Promise<PerfMetrics> => {
     const api = (window as unknown as { __labTest: LabTestApi }).__labTest
     // 50 个实例：摇瓶/离心管/培养皿/试剂瓶混布
     const kinds = ['flask-250', 'flask-125', 'tube-15', 'dish-90', 'lb-broth']
@@ -34,28 +43,61 @@ test('TC-PERF-001 50 实例 + 运行设备帧耗时', async ({ page }) => {
     api.loadDevice(shakerUid, loaded, '1')
     api.startDevice(shakerUid)
 
-    // 采样 5 秒渲染耗时（window.__frameTimes 由 LabCanvas 填充）
+    const SAMPLE_MS = 60_000
+    const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory
+    const readMem = (): number | null => (mem ? mem.usedJSHeapSize : null)
+
     const frames: number[] = []
+    const memSamples: number[] = []
+    const firstMem = readMem()
+    if (firstMem !== null) memSamples.push(firstMem)
+
     ;(window as unknown as { __frameTimes: number[] }).__frameTimes = frames
-    await new Promise((resolve) => setTimeout(resolve, 5000))
+    const started = performance.now()
+    while (performance.now() - started < SAMPLE_MS) {
+      await new Promise((resolve) => setTimeout(resolve, 10_000))
+      const m = readMem()
+      if (m !== null) memSamples.push(m)
+    }
     ;(window as unknown as { __frameTimes?: number[] }).__frameTimes = undefined
 
     const sorted = [...frames].sort((a, b) => a - b)
     const avg = frames.reduce((sum, value) => sum + value, 0) / Math.max(1, frames.length)
     const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0
     const max = sorted[sorted.length - 1] ?? 0
-    return { count: frames.length, avg, p95, max }
+    const memGrowthBytes =
+      memSamples.length >= 2 ? memSamples[memSamples.length - 1] - memSamples[0] : null
+
+    return {
+      count: frames.length,
+      avg,
+      p95,
+      max,
+      sampleMs: Math.round(performance.now() - started),
+      memSamples,
+      memGrowthBytes,
+    }
   })
 
-  console.log(`TC-PERF-001 frames=${metrics.count} avg=${metrics.avg.toFixed(2)}ms p95=${metrics.p95.toFixed(2)}ms max=${metrics.max.toFixed(2)}ms`)
+  console.log(
+    `TC-PERF-001 sampleMs=${metrics.sampleMs} frames=${metrics.count} avg=${metrics.avg.toFixed(2)}ms p95=${metrics.p95.toFixed(2)}ms max=${metrics.max.toFixed(2)}ms memGrowth=${
+      metrics.memGrowthBytes === null ? 'n/a' : `${(metrics.memGrowthBytes / 1024 / 1024).toFixed(1)}MB`
+    }`,
+  )
   await test.info().attach('perf', {
     body: JSON.stringify(metrics, null, 2),
     contentType: 'application/json',
   })
 
-  expect(metrics.count).toBeGreaterThan(100)
+  // 60 s 口径（test-cases TC-PERF-001、TC-V11-ENG-002）
+  expect(metrics.sampleMs).toBeGreaterThanOrEqual(55_000)
+  expect(metrics.count).toBeGreaterThan(1000)
   expect(metrics.p95).toBeLessThanOrEqual(16)
   expect(metrics.avg).toBeLessThanOrEqual(16)
+  // 无内存持续大幅增长（阈值 80 MB；无 performance.memory 时跳过断言）
+  if (metrics.memGrowthBytes !== null) {
+    expect(metrics.memGrowthBytes).toBeLessThan(80 * 1024 * 1024)
+  }
 })
 
 test('第 1 步 S1-06：新渲染器帧率与 10 次交互录屏', async ({ page }) => {
