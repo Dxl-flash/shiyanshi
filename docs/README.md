@@ -4,20 +4,20 @@
 >
 > `docs/spec/lab-simulator-spec.md` 是**唯一事实来源**。其他文档只补充字段、任务、用例和视觉参数，不重复决策；与 spec 冲突时以 spec 为准，并回改下位文档。
 
-最后更新：2026-11-30（spec v1.11；第 7 步收尾完成，tag `v1.0.0-rc`）
+最后更新：2026-12-03（spec **v1.13**；1.0 tag `v1.0.0`；**v1.1 已立项**）
 
-> 📌 **新需求备忘录**：用户提出但暂不实现的需求（界面编辑规则、新建/删除耗材设备等）见 [`docs/plan/backlog.md`](plan/backlog.md)。做完主线第 7 步后评审。
+> 📌 **v1.1 进行中**：backlog B-01～B-09 全做 + test-report 排期项 + US-66。设计见 spec v1.13；任务见 [`docs/plan/implementation-plan.md`](plan/implementation-plan.md) **第 13 节**；backlog 状态见 [`docs/plan/backlog.md`](plan/backlog.md)。**编码前须完成 plan 13.0 文档阶段并经用户点头（V11-D08）。**
 
 ## 一、按阶段归档
 
 | 阶段 | 核心产出 | 文件 | 状态 |
 |---|---|---|---|
-| 1 需求分析 | 需求文档、用户故事 | `docs/spec/lab-simulator-spec.md` 第 1、2、4 节 | ✅ 完成 |
-| 2 原型图设计 | HTML 原型文件 | `docs/prototype/main-interface.html`、`pipette-flow.html`、`timeline-delete.html` | ✅ 主界面已通过（P-01）；P-02 两页已经用户确认（D-71）；其余按需 |
-| 3 业务设计 | 设计文档、存储设计、接口设计、术语表 | spec 第 6、7 节、附录 A；`docs/design/` 下三份下位规范 | ✅ 数据格式与尺寸已确认；视觉规范已确认（第 4 步基线 V-01～V-10，2026-11-27 闭环） |
-| 4 编码 | 项目代码、任务拆解 | `src/`；`docs/plan/implementation-plan.md` | ✅ 第 1～7 步均已完成；正式发布 tag `v1.0.0` |
-| 5 测试 | 测试用例、测试报告 | `docs/test/test-plan.md`、`docs/test/test-cases.md`、`docs/test/reports/`；spec 第 8 节 | ✅ 测试阶段报告已出（`test-report.md`，184 条零失败）；单元 249 + e2e 50 |
-| 6 运行 | 部署文档 | spec 7.6；`docs/deploy/README.md`；`docs/RELEASE.md`；`docs/test/reports/step-10.md` | ✅ 已上线并验收：https://dxl-flash.github.io/shiyanshi/ （GitHub Pages 自动部署） |
+| 1 需求分析 | 需求文档、用户故事 | `docs/spec/lab-simulator-spec.md` 第 1、2、4 节 | ✅ 1.0 完成；🟡 **v1.1 US-55～66 已写入（v1.13）** |
+| 2 原型图设计 | HTML 原型文件 | `docs/prototype/main-interface.html`、`pipette-flow.html`、`timeline-delete.html` | ✅ 1.0（P-01/P-02）；v1.1 规则/录制原型按需（spec 5.6） |
+| 3 业务设计 | 设计文档、存储设计、接口设计、术语表 | spec 第 6、7 节、附录 A；`docs/design/` 下三份下位规范 | ✅ 1.0 已确认；🟡 v1.1 增补写入 spec，下位文档同步中（V11-D02～D03） |
+| 4 编码 | 项目代码、任务拆解 | `src/`；`docs/plan/implementation-plan.md` | ✅ 1.0 第 1～7 步 + tag `v1.0.0`；🟡 **v1.1 任务表 plan 第 13 节，未编码** |
+| 5 测试 | 测试用例、测试报告 | `docs/test/test-plan.md`、`docs/test/test-cases.md`、`docs/test/reports/`；spec 第 8 节 | ✅ 1.0：184 条零失败；🟡 v1.1 用例 `TC-V11-*` 待补（V11-D04） |
+| 6 运行 | 部署文档 | spec 7.6；`docs/deploy/README.md`；`docs/RELEASE.md`；`docs/test/reports/step-10.md` | ✅ 1.0 已上线：https://dxl-flash.github.io/shiyanshi/ ；v1.1 待收口后发 `v1.1.0` |
 
 ## 二、每份文档负责什么
 

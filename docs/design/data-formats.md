@@ -1,10 +1,10 @@
 # 数据格式规范
 
-> 依据：spec v1.11 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节。
+> 依据：spec **v1.13** 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节（含 v1.1 D-77～D-82）。
 >
 > 性质：**下位规范**。只定义字段名、类型、单位、文件位置、版本和加载失败行为；业务规则、用户故事、验收标准以 spec 为准。与 spec 冲突时以 spec 为准。
 
-适用阶段：编码第 0、1、2、5、6 步；测试夹具；部署时的配置维护。
+适用阶段：编码第 0、1、2、5、6 步；**v1.1（plan 第 13 节）**；测试夹具；部署时的配置维护。
 
 ---
 
@@ -27,22 +27,24 @@
 | 文件 | 开发时 | 部署后 | 更新方式 |
 |---|---|---|---|
 | 内容包 | `public/content/content-pack.json` | `/content/content-pack.json` | 替换文件 + 刷新页面，不重新构建 |
-| 规则文件 | `public/rules/rules.json` | `/rules/rules.json` | 替换文件 + 刷新页面，不重新构建 |
-| 全局配置 | `public/config/app.json` | `/config/app.json` | 编辑文件 + 刷新页面，首版无设置界面 |
+| 规则文件 | `public/rules/rules.json` | `/rules/rules.json` | **出厂默认**；界面保存后本地覆盖优先（v1.1，D-77） |
+| 全局配置 | `public/config/app.json` | `/config/app.json` | 编辑文件 + 刷新页面；`recording.holdSec` 作录制弹窗默认（US-64） |
 | 方案导出 | `*.lab.json` | 同左 | 顶栏「导出方案」 |
 | 旧方案 | `*.json` | 同左 | 兼容导入，迁移到新格式 |
+| **用户规则（v1.1）** | `localStorage["biolab-rules-user-v1"]` | 同左 | 界面保存写入；恢复默认删除键 |
+| **库本地覆盖（v1.1）** | `localStorage["biolab-library-v1"]` | 同左 | 删除内置 / 新建耗材写入 |
 
-> 路径由 spec D-61 固定。不要为同一份数据再开第二个路径，否则存档复现会分叉。
+> 站点文件路径由 spec D-61 固定。localStorage 两键见 spec 7.3「v1.1 浏览器本地键」；**不进方案导出文件**。
 
 ### 0.2 加载顺序
 
 1. 读取全局配置 `config/app.json`（失败用内置默认值并提示）。
-2. 读取内容包 `content/content-pack.json`（失败进入只读错误页，列出缺失/错误项）。
+2. 读取内容包 `content/content-pack.json`，再叠加 `biolab-library-v1`（删内置 + 自定义新增，BR-21）得到**有效库**（失败进入只读错误页，列出缺失/错误项）。
 3. 读取当前存档（本地存储或导入文件），做版本迁移。
-4. 读取规则文件 `rules/rules.json`，用「内容包 + 当前存档的自定义试剂」校验（见 3.4）。
+4. **规则**：若 `biolab-rules-user-v1` 可解析则用它，否则读 `rules/rules.json`（BR-22）；用「有效库/内容包 + 当前存档的自定义试剂」校验（见 3.4）。
 5. 进入实验台。
 
-这个顺序保证：规则可以引用存档里的自定义试剂；打开不同存档时会重新校验规则。
+这个顺序保证：规则可以引用存档里的自定义试剂；打开不同存档时会重新校验规则；本地规则/库覆盖在读文件之后叠加。
 
 ---
 
@@ -102,6 +104,7 @@
 | `color` | string | 是 | `#RRGGBB`；混合颜色由领域层按 OKLab 计算，不存混合结果 |
 | `appearance` | enum | 是 | `clear` / `slightlyTurbid` / `turbid` / `viscous`；只影响视觉 |
 | `bottleVolumeUl` | number | 是 | 默认瓶装量；只用于展示，库存瓶不计数（BR-14） |
+| `bottleSize` | enum | 否（v1.1） | `small` / `medium` / `large`，默认 `medium`；**只影响瓶身绘制尺寸**，不改容量与守恒（US-61、D-82） |
 | `source` | enum | 是 | `builtin` / `custom`；内容包里填 `builtin`，自定义试剂由存档保存 |
 | `desc` | string | 否 | 说明 |
 
@@ -281,6 +284,8 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 - 取用点只出现在器材库，不占台面、不能装液体、不能被弃去（spec 6.1）。
 - 点一次取一支全新的；耗材不计数（BR-14）。
 - 移液枪本体可重复使用；枪头一次性，但可以反复吸取同一种溶液（D-73）。移液管整支一次性，也可以反复吸取同一种溶液；注射器整支一次性且用一次即弃。
+- **v1.1**：`serologicalPipette` / `syringe` 的 `rangeUl` + `defaultUl` 用于浮动提示内**可调取液量**（US-62、D-81），不再「仅面板输入」。
+- **v1.1 自定义耗材**写入 `biolab-library-v1.customConsumables`，结构与 `consumables[]` 条目同构（含 `id`/`name`/`kind`/`singleUse` 等），校验规则同 §1.8。
 - **枪头只有一种通用规格**：不区分量程、不标大小，3 支移液枪共用 `tip-universal`；只有一个枪头盒，场景中只展示一种枪头外观（D-70）。
 - 取用点从第 3 步起以模型固定在操作台底部：枪头盒、移液管盒、滤器盒和注射器托盘（D-74）；模型不占台面、不能装液体、不能被弃去。
 
@@ -473,6 +478,10 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 - 当前实验：`localStorage["biolab-archive-v2"]`
 - 方案索引：`localStorage["biolab-plans-v2"]`
 - 方案内容：`localStorage["biolab-plan-v2:<id>"]`
+- **用户规则集（v1.1，D-77）**：`localStorage["biolab-rules-user-v1"]` — 与 §3.1 同构的整份规则集，外加本地 `ruleSetVersion`（如 `local-<n>`）
+- **库本地覆盖（v1.1，D-78/D-79）**：`localStorage["biolab-library-v1"]` — `{ "deletedBuiltinIds": string[], "customConsumables": Consumable[], "customDevices"?: DeviceDef[] }`
+
+> 后两键**不**随方案导出；清浏览器数据会丢失（重要规则用界面「导出规则」备份）。
 
 未来接后端时新增一个适配器实现，业务层、界面、规则不改。
 
@@ -484,11 +493,15 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | `formatVersion` 高于当前支持 | 拒绝加载，提示「存档来自更高版本」；不尝试猜测 |
 | 迁移某一步失败 | 该步变 `UNSUPPORTED` 并标失效；其余继续 |
 | 内容包条目缺失 | 缺失实例显示「未知器材/试剂」；其余正常（BR-20） |
-| 规则集版本不同 | 提示版本差异；规则按当前文件重新计算 |
+| **定义被本地删除（v1.1）** | 引用实例显示「未知器材/试剂」；可弃去；依赖操作阻止（BR-21） |
+| 规则集版本不同 | 提示版本差异；规则按**当前生效源**（本地或文件）重新计算 |
+| **本地规则键损坏（v1.1）** | 忽略本地键，回退 `rules.json` 并提示（BR-22） |
 
 ---
 
 ## 3. 规则文件
+
+> **v1.1（D-77、BR-22）**：存在 `localStorage["biolab-rules-user-v1"]` 且可解析时，**本地整份覆盖**优先于本节描述的站点文件；本地结构与本节顶层相同，`ruleSetVersion` 保存时由界面递增（`local-<n>` 或时间戳）。恢复默认 = 删除该键。导出规则 = 下载与本节同构的 JSON。
 
 ### 3.1 顶层结构
 
@@ -503,7 +516,7 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `formatVersion` | number | 是 | 规则格式版本，首版 1 |
-| `ruleSetVersion` | string | 是 | 整个文件一个版本号；写入存档（D-26）；缺失时按 `"unversioned"` 加载并提示 |
+| `ruleSetVersion` | string | 是 | 整个规则集一个版本号；写入存档（D-26）；缺失时按 `"unversioned"` 加载并提示；**界面保存时递增本地版本** |
 | `rules` | array | 是 | 规则列表；顺序就是执行顺序 |
 
 ### 3.2 单条规则
@@ -662,6 +675,8 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 
 单条规则出错只跳过自身，其他规则、界面和历史不受影响（BR-12）。整个文件缺失或无法解析时，以空规则集运行并提示（BR-20）。
 
+**v1.1 补充**：本地键损坏时**回退站点文件**并提示（不要直接空规则集，除非文件也失败）；界面「校验」复用上表错误码；保存失败（E-001～E-011 级）**不写盘**。
+
 ---
 
 ## 4. 全局配置
@@ -684,8 +699,9 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | `recording.holdSec` | number | 否 | ≥0 | 2 |
 | `recording.captions` | boolean | 否 | 默认是否烧录字幕 | true |
 
-- 前两项会写进存档，影响回放结果（BR-10、D-51、D-61）。
+- 前两项（约束/超容量）会写进存档，影响回放结果（BR-10、D-51、D-61）。
 - 首版不做设置界面；改文件后刷新页面生效。
+- **v1.1（US-64）**：`recording.holdSec` 读入录制弹窗作为**每步停留默认值**，弹窗可改本次值（不回写文件，除非以后做设置界面）。
 - 缺失或非法时用默认值并提示，不阻断实验。
 
 ---
@@ -700,6 +716,8 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | `rules-empty.json` | 空规则集 | 行为与无规则一致 |
 | `rules-demo.json` | 变色 + 无变化 | 规则接口测试 |
 | `rules-invalid-*.json` | 单条规则错误 | E-004～E-011，其他规则仍生效 |
+| `rules-user-local.json`（v1.1） | 本地规则键夹具 | 与文件同构；测优先级/恢复默认 |
+| `library-overlay.json`（v1.1） | 库覆盖夹具 | `deletedBuiltinIds` + `customConsumables` |
 | `archive-v1-basic.json` | 旧存档迁移 | 放置、加液、盖盖、等待、观察 |
 | `archive-v1-devices.json` | 旧设备动作迁移 | 震荡、离心、孵育 |
 | `archive-v1-corrupt.json` | 损坏存档 | 降级空实验台 |
