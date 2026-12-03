@@ -42,21 +42,98 @@ function ItemGlyph({ category }: { category: ItemCategory }) {
   )
 }
 
+/** 新建耗材弹层（US-58）：容器类可放置，一次性规则走既有状态机。 */
+function ConsumableEditor({ onClose }: { onClose: () => void }) {
+  const [name, setName] = useState('')
+  const [capacityMl, setCapacityMl] = useState('50')
+  const [singleUse, setSingleUse] = useState<'none' | 'container'>('container')
+  const [visual, setVisual] = useState('tube')
+  const [error, setError] = useState('')
+
+  const save = () => {
+    const capacityUl = Number(capacityMl) * 1000
+    const result = labStore.saveCustomConsumable({ name, capacityUl, singleUse, visual })
+    if (!result.ok) {
+      setError(result.message)
+      return
+    }
+    window.alert(result.message)
+    onClose()
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="新建耗材">
+        <div className="modal-title">新建耗材</div>
+        <div className="modal-row">
+          <label htmlFor="ct-name">名称</label>
+          <input id="ct-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 50 mL 离心管" />
+        </div>
+        <div className="modal-row">
+          <label htmlFor="ct-cap">容量</label>
+          <input
+            id="ct-cap"
+            type="number"
+            min={1}
+            value={capacityMl}
+            onChange={(e) => setCapacityMl(e.target.value)}
+          />
+          <span className="hint">mL</span>
+        </div>
+        <div className="modal-row">
+          <label>类别</label>
+          <label className="hint">
+            <input
+              type="radio"
+              name="ct-use"
+              checked={singleUse === 'container'}
+              onChange={() => setSingleUse('container')}
+            />
+            {' '}容器类（可反复加入，弃去后不可用）
+          </label>
+          <label className="hint">
+            <input
+              type="radio"
+              name="ct-use"
+              checked={singleUse === 'none'}
+              onChange={() => setSingleUse('none')}
+            />
+            {' '}工具类（可反复使用）
+          </label>
+        </div>
+        <div className="modal-row">
+          <label htmlFor="ct-visual">外观</label>
+          <select id="ct-visual" value={visual} onChange={(e) => setVisual(e.target.value)}>
+            <option value="tube">离心管</option>
+            <option value="flask">摇瓶</option>
+            <option value="dish">培养皿</option>
+            <option value="beaker">烧杯</option>
+          </select>
+        </div>
+        {error && <div className="modal-hint">{error}</div>}
+        <div className="modal-actions">
+          <button className="btn ghost" onClick={onClose}>取消</button>
+          <button className="btn primary" onClick={save} disabled={!name.trim()}>保存</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /**
- * 器材库（spec 5.2⑥、US-01/03～05）：
- * 条目来自内容包派生目录；自定义试剂带编辑/删除入口，内置试剂不显示删除。
- * 订阅 store：保存/删除试剂后即时刷新（US-04 同步）。
+ * 器材库（spec 5.2⑥、US-01/03～05、US-56～58）：
+ * 条目来自有效内容包（含库覆盖）；全部条目可删（内置记入本地覆盖）；
+ * 可新建试剂与耗材。
  */
 export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Props) {
-  // 订阅 store：保存/删除试剂后重渲染；state 进 useMemo 依赖以刷新目录（US-04 同步）。
   const state = useLabState()
   const [category, setCategory] = useState<ItemCategory | 'all'>('all')
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [editor, setEditor] = useState<{ open: boolean; editing: ReagentDef | null }>({ open: false, editing: null })
+  const [showConsumable, setShowConsumable] = useState(false)
 
   const filtered = useMemo(() => ITEMS.filter((item) => {
-    // 第 3 步起，移液枪和枪头盒从左侧工具条 / 取用点进入，不再作为台面器材拖放。
     if (item.visual === 'pipette' || item.visual === 'tipbox') return false
     const matchCategory = category === 'all' || item.category === category
     const q = query.trim().toLowerCase()
@@ -69,11 +146,15 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
     if (reagent) setEditor({ open: true, editing: reagent })
   }
 
-  const removeReagent = (itemId: string, displayName: string) => {
-    const usage = labStore.reagentUsageCount(itemId)
-    const warning = usage > 0 ? `该试剂正被台上的 ${usage} 处内容物引用，删除后将显示为「未知试剂」。` : ''
-    if (!window.confirm(`删除自定义试剂「${displayName}」？${warning}`)) return
-    const result = labStore.deleteCustomReagent(itemId)
+  const removeItem = (itemId: string, displayName: string, category: ItemCategory) => {
+    const usage = category === 'reagent'
+      ? labStore.reagentUsageCount(itemId)
+      : labStore.definitionUsageCount(itemId)
+    const warning = usage > 0
+      ? `台上有 ${usage} 处引用，删除后相关实例显示为「未知器材」，仍可弃去。`
+      : ''
+    if (!window.confirm(`删除「${displayName}」？${warning}`)) return
+    const result = labStore.deleteLibraryItem(itemId)
     if (!result.ok) window.alert(result.message)
   }
 
@@ -95,13 +176,22 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
           {collapsed ? '»' : '«'}
         </button>
         {!collapsed && (
-          <button
-            className="btn primary"
-            style={{ fontSize: 12, padding: '3px 10px' }}
-            onClick={() => setEditor({ open: true, editing: null })}
-          >
-            ＋ 新建试剂
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className="btn primary"
+              style={{ fontSize: 12, padding: '3px 10px' }}
+              onClick={() => setEditor({ open: true, editing: null })}
+            >
+              ＋试剂
+            </button>
+            <button
+              className="btn ghost"
+              style={{ fontSize: 12, padding: '3px 10px' }}
+              onClick={() => setShowConsumable(true)}
+            >
+              ＋耗材
+            </button>
+          </div>
         )}
       </div>
       {!collapsed && (
@@ -153,15 +243,16 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
                   <div className="item-name">{item.shortName}</div>
                   <div className="item-meta">
                     {item.capacity ? `${item.capacity} ${item.unit ?? ''}` : CATEGORY_LABELS[item.category]}
+                    {item.source ? ` · ${item.source === 'custom' ? '自定义' : '内置'}` : ''}
                   </div>
                 </div>
-                {item.category === 'reagent' && item.source === 'custom' && (
-                  <div
-                    className="item-ops"
-                    style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}
-                    onDragStart={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                  >
+                <div
+                  className="item-ops"
+                  style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}
+                  onDragStart={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  {item.category === 'reagent' && item.source === 'custom' && (
                     <button
                       className="btn tiny"
                       title="编辑"
@@ -169,15 +260,16 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
                     >
                       编辑
                     </button>
-                    <button
-                      className="btn tiny"
-                      title="删除"
-                      onClick={(e) => { e.stopPropagation(); removeReagent(item.id, item.shortName) }}
-                    >
-                      删
-                    </button>
-                  </div>
-                )}
+                  )}
+                  <button
+                    className="btn tiny"
+                    title="删除"
+                    aria-label={`删除${item.shortName}`}
+                    onClick={(e) => { e.stopPropagation(); removeItem(item.id, item.shortName, item.category) }}
+                  >
+                    删
+                  </button>
+                </div>
               </div>
             ))}
             {filtered.length === 0 && <div className="empty-hint">没有匹配的器材</div>}
@@ -192,6 +284,7 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
           onClose={() => setEditor({ open: false, editing: null })}
         />
       )}
+      {showConsumable && <ConsumableEditor onClose={() => setShowConsumable(false)} />}
     </aside>
   )
 }

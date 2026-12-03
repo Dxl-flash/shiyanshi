@@ -553,7 +553,7 @@ function drawTube({ ctx, instance, x, y, time, runningDevice, lift = false, onLa
     roundedRect(ctx, x + w * 0.18, y + 3, w * 0.64, capH * 0.55, 2); ctx.stroke()
   }
   ctx.restore()
-  label(ctx, ITEM_MAP[instance.itemId].shortName, x, y + h + 12, w)
+  label(ctx, ITEM_MAP[instance.itemId]?.shortName ?? '未知', x, y + h + 12, w)
   return { w, h }
 }
 
@@ -591,7 +591,7 @@ function drawDish({ ctx, instance, x, y, lift = false, onLayer }: DrawArgs) {
   ctx.beginPath(); ctx.ellipse(cx + rx * 0.25, topCy - ry * 0.3, rx * 0.4, ry * 0.3, -0.2, 0, Math.PI * 2)
   ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill()
   ctx.restore()
-  label(ctx, ITEM_MAP[instance.itemId].shortName, x, y + h + 8, w)
+  label(ctx, ITEM_MAP[instance.itemId]?.shortName ?? '未知', x, y + h + 8, w)
   return { w, h }
 }
 
@@ -627,14 +627,16 @@ function drawBeaker({ ctx, instance, x, y, lift = false, onLayer }: DrawArgs) {
     ctx.beginPath(); ctx.moveTo(x + 8, ly); ctx.lineTo(x + 18 + i * 2, ly); ctx.stroke()
   }
   ctx.restore()
-  label(ctx, ITEM_MAP[instance.itemId].shortName, x, y + h + 12, w)
+  label(ctx, ITEM_MAP[instance.itemId]?.shortName ?? '未知', x, y + h + 12, w)
   return { w, h }
 }
 
 /** DURAN GL45 库存瓶：按瓶装量取真实尺寸（100/250/500/1000 mL）。 */
-function drawBottle({ ctx, instance, x, y, lift = false, onLayer }: DrawArgs) {
+function drawBottle(args: DrawArgs) {
+  const { ctx, instance, x, y, lift = false, onLayer } = args
   const { w, h } = itemSizePx(instance.itemId)
   const def = ITEM_MAP[instance.itemId]
+  if (!def) return drawUnknown(args)
   const color = def.color
   const capW = Math.min(28, w * 0.42)
   const capH = Math.max(10, h * 0.11)
@@ -900,9 +902,37 @@ const DRAWERS: Record<string, (args: DrawArgs) => { w: number; h: number }> = {
   hood: drawHood, microscope: drawMicroscope,
 }
 
+function drawUnknown({ ctx, instance, x, y, lift = false }: DrawArgs) {
+  const w = 56
+  const h = 64
+  ctx.save()
+  applyShadow(ctx, lift ? 1 : 0)
+  ctx.fillStyle = 'rgba(180, 188, 198, 0.55)'
+  roundedRect(ctx, x, y, w, h, 6)
+  ctx.fill()
+  clearShadow(ctx)
+  ctx.strokeStyle = 'rgba(90, 100, 115, 0.7)'
+  ctx.lineWidth = 1.4
+  ctx.setLineDash([5, 4])
+  roundedRect(ctx, x, y, w, h, 6)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.fillStyle = '#5A6473'
+  ctx.font = 'bold 16px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('?', x + w / 2, y + h / 2 + 6)
+  ctx.font = '10px system-ui, sans-serif'
+  ctx.fillText('未知', x + w / 2, y + h + 12)
+  ctx.restore()
+  void instance
+  return { w, h }
+}
+
 export function drawItem(args: DrawArgs): { w: number; h: number } {
   const def = ITEM_MAP[args.instance.itemId]
-  const drawer = DRAWERS[def?.visual ?? 'flask'] ?? drawFlask
+  // US-57：定义被删后的未知实例
+  if (!def) return drawUnknown(args)
+  const drawer = DRAWERS[def.visual] ?? drawFlask
   return drawer(args)
 }
 

@@ -71,14 +71,15 @@ function slotPosition(
 export function applyAction(state: DomainState, action: Action, index: ContentPackIndex): ApplyResult {
   switch (action.type) {
     case 'PLACE': {
-      const def = index.containers.get(action.payload.itemId) ?? index.equipment.get(action.payload.itemId)
-      if (!def) return invalid(state, `未知器材：${action.payload.itemId}`)
+      const defId = action.payload.itemId
+      const def = index.containers.get(defId) ?? index.equipment.get(defId)
       if (state.instances.some((item) => item.uid === action.targetUid)) return { state }
+      // US-57 / BR-21：定义已删时仍建「未知」实例，保证动作序列可重放、实例可弃去。
       const params: Record<string, number> = {}
-      if ('params' in def) def.params.forEach((param) => { params[param.key] = param.default })
+      if (def && 'params' in def) def.params.forEach((param) => { params[param.key] = param.default })
       const instance: InstanceState = {
         uid: action.targetUid,
-        defId: def.id,
+        defId,
         x: action.payload.x,
         y: action.payload.y,
         volumeUl: 0,
@@ -350,17 +351,17 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       const instance = findInstance(state, action.targetUid)
       if (!instance) return invalid(state, '对象不存在')
       if (isLocked(state, instance)) return invalid(state, '设备运行中')
-      if (isEquipment(index, instance)) {
-        let next = state
-        const hosted = state.instances.filter((item) => item.hostId === instance.uid)
+      // 含「未知设备」（定义已删）：有宿主容器则先回台面（BR-07 / US-57）
+      let next = state
+      const hosted = state.instances.filter((item) => item.hostId === instance.uid)
+      if (hosted.length > 0 || isEquipment(index, instance)) {
         for (const container of hosted) {
           const def = containerDefOf(index, container)
           const spot = def ? findFreeSpot(next, index, def) : { x: 40, y: 40 }
           next = replaceInstance(next, container.uid, { hostId: null, slotId: null, x: spot.x, y: spot.y })
         }
-        return { state: { ...next, instances: next.instances.filter((item) => item.uid !== instance.uid) } }
       }
-      return { state: { ...state, instances: state.instances.filter((item) => item.uid !== instance.uid) } }
+      return { state: { ...next, instances: next.instances.filter((item) => item.uid !== instance.uid) } }
     }
 
     case 'UNSUPPORTED':

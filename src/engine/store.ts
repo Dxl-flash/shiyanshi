@@ -7,6 +7,14 @@ import { DEFAULT_INDEX } from '../data/defaultPack'
 import { setCurrentIndex } from '../data/currentIndex'
 import { applyCatalog } from '../data/catalog'
 import { withCustomReagents } from '../domain/customReagents'
+import {
+  buildOverlayIndex,
+  deletedIdsForReagent,
+  loadLibraryOverlay,
+  saveLibraryOverlay,
+  validateCustomContainer,
+  type LibraryOverlay,
+} from '../domain/libraryOverlay'
 import { executeCommand } from '../domain/commands'
 import { replay, type VisualEffectWithStep } from '../domain/replay'
 import {
@@ -76,6 +84,8 @@ export class LabStore {
   private index: ContentPackIndex
   /** 内容包原始索引（不含自定义试剂）；自定义试剂在其上叠加派生。 */
   private baseIndex: ContentPackIndex
+  /** 库本地覆盖（US-56～58）：删内置 + 自定义耗材，持久化在 localStorage。 */
+  private libraryOverlay: LibraryOverlay = { deletedBuiltinIds: [], customContainers: [] }
   private adapter: StorageAdapter
   private archive: ArchiveV2
   private actions: Action[] = []
@@ -100,6 +110,7 @@ export class LabStore {
   constructor(options: { index?: ContentPackIndex; adapter?: StorageAdapter; defer?: boolean } = {}) {
     this.baseIndex = options.index ?? DEFAULT_INDEX
     this.index = this.baseIndex
+    this.libraryOverlay = loadLibraryOverlay()
     if (options.defer) {
       // 启动时先建空壳，待内容包 fetch 校验通过后由 useIndex 完成真正初始化，
       // 避免用未校验的包迁移本地存档。
@@ -144,9 +155,10 @@ export class LabStore {
     if (config.recording) this.recordingDefaults = { ...config.recording }
   }
 
-  /** 把存档里的自定义试剂叠加进索引与界面目录（US-03/04、data-formats 2.4）。 */
+  /** 有效索引 = 内容包 − 库覆盖删除 + 自定义耗材 + 存档自定义试剂（US-56～58、BR-21）。 */
   private syncCustomIndex(): void {
-    const next = withCustomReagents(this.baseIndex, this.archive.customReagents)
+    const overlaid = buildOverlayIndex(this.baseIndex.pack, this.libraryOverlay)
+    const next = withCustomReagents(overlaid, this.archive.customReagents)
     this.index = next
     setCurrentIndex(next)
     applyCatalog(next.pack)
@@ -158,9 +170,9 @@ export class LabStore {
    */
   useIndex(index: ContentPackIndex): void {
     this.baseIndex = index
-    this.index = index
-    setCurrentIndex(index)
-    this.adapter = createLocalStorageAdapter({ index })
+    this.libraryOverlay = loadLibraryOverlay()
+    this.syncCustomIndex()
+    this.adapter = createLocalStorageAdapter({ index: this.index })
     const loaded = this.adapter.loadCurrent()
     this.archive = loaded.archive ?? emptyArchive(index.pack)
     const versionMismatch =
@@ -267,6 +279,82 @@ export class LabStore {
     this.revalidateRules()
     this.recompute()
     return { ok: true, message: `已删除自定义试剂「${target.name}」` }
+  }
+
+  /** 台上引用某定义的实例数（删除前确认，US-56/57）。 */
+  definitionUsageCount(defId: string): number {
+    const legacy = this.index.defToLegacyItemId.get(defId) ?? defId
+    return this.domainState.instances.filter(
+      (instance) => instance.defId === defId || instance.defId === legacy,
+    ).length
+  }
+
+  /**
+   * 删除库条目：自定义试剂走存档；自定义耗材走覆盖层；内置试剂/容器/设备记入
+   * deletedBuiltinIds（US-56、D-78）。不改动作序列；台上实例变「未知」（US-57）。
+   */
+  deleteLibraryItem(id: string): { ok: boolean; message: string } {
+    // 1) 自定义试剂
+    if (this.archive.customReagents.some((r) => r.id === id)) {
+      return this.deleteCustomReagent(id)
+    }
+    // 2) 自定义耗材（覆盖层）
+    const customCt = this.libraryOverlay.customContainers.find((c) => c.id === id)
+    if (customCt) {
+      this.libraryOverlay = {
+        ...this.libraryOverlay,
+        customContainers: this.libraryOverlay.customContainers.filter((c) => c.id !== id),
+      }
+      saveLibraryOverlay(this.libraryOverlay)
+      this.syncCustomIndex()
+      this.recompute()
+      return { ok: true, message: `已删除自定义耗材「${customCt.name}」` }
+    }
+    // 3) 内置（须仍在 base 中存在）
+    const inBase =
+      this.baseIndex.reagents.has(id)
+      || this.baseIndex.containers.has(id)
+      || this.baseIndex.equipment.has(id)
+    if (!inBase) return { ok: false, message: '该条目不存在或已删除' }
+    const def = this.baseIndex.reagents.get(id)
+      ?? this.baseIndex.containers.get(id)
+      ?? this.baseIndex.equipment.get(id)
+    const displayName = def && 'name' in def ? def.name : id
+    const ids = this.baseIndex.reagents.has(id) ? deletedIdsForReagent(id) : [id]
+    this.libraryOverlay = {
+      ...this.libraryOverlay,
+      deletedBuiltinIds: [...new Set([...this.libraryOverlay.deletedBuiltinIds, ...ids])],
+    }
+    saveLibraryOverlay(this.libraryOverlay)
+    this.syncCustomIndex()
+    this.revalidateRules()
+    this.recompute()
+    return { ok: true, message: `已删除「${displayName}」` }
+  }
+
+  /** 新建自定义耗材（US-58、D-79）：写入覆盖层 customContainers。 */
+  saveCustomConsumable(input: {
+    name: string
+    capacityUl: number
+    singleUse: 'none' | 'container'
+    visual: string
+  }): { ok: boolean; message: string } {
+    const result = validateCustomContainer(input)
+    if (!result.ok || !result.def) return { ok: false, message: result.message }
+    if (
+      this.baseIndex.containers.has(result.def.id)
+      || this.libraryOverlay.customContainers.some((c) => c.id === result.def!.id)
+    ) {
+      return { ok: false, message: 'id 冲突，请重试' }
+    }
+    this.libraryOverlay = {
+      ...this.libraryOverlay,
+      customContainers: [...this.libraryOverlay.customContainers, result.def],
+    }
+    saveLibraryOverlay(this.libraryOverlay)
+    this.syncCustomIndex()
+    this.recompute()
+    return { ok: true, message: result.message }
   }
 
   subscribe = (listener: () => void) => {

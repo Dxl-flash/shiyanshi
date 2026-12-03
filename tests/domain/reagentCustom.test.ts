@@ -94,11 +94,20 @@ describe('自定义试剂（TC-API-CUSTOM）', () => {
     expect(state.instances.some((item) => item.contents.some((part) => part.reagentId === id))).toBe(true)
   })
 
-  it('内置试剂不能删除（CUSTOM-003 后端兜底）', () => {
+  it('deleteCustomReagent 拒绝内置；deleteLibraryItem 可删内置（US-56）', () => {
     const store = newStore()
-    const result = store.deleteCustomReagent('lb-broth')
-    expect(result.ok).toBe(false)
+    // 自定义删除入口仍拒绝内置 id
+    const viaCustom = store.deleteCustomReagent('lb-broth')
+    expect(viaCustom.ok).toBe(false)
     expect(store.customReagents()).toHaveLength(0)
+
+    // 库删除入口可删内置试剂（记入本地覆盖）
+    const viaLibrary = store.deleteLibraryItem('lb-broth')
+    expect(viaLibrary.ok).toBe(true)
+    expect(ITEM_MAP['lb-broth']).toBeUndefined()
+    expect(currentIndex().reagents.has('lb-broth')).toBe(false)
+    // 对应库存瓶一并移除
+    expect(currentIndex().containers.has('bottle-lb-broth')).toBe(false)
   })
 
   it('含自定义试剂的方案导出再导入：自定义试剂随方案保存（CUSTOM-005）', () => {

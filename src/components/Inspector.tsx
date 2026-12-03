@@ -14,6 +14,7 @@ interface Props {
   onRequestSeal: (uid: string) => void
   onRequestLabel: (uid: string) => void
   onNotice: (message: string) => void
+  onRequestDiscard: (uid: string) => void
 }
 
 function ParamSlider(props: {
@@ -58,7 +59,7 @@ function ParamSlider(props: {
 }
 
 export function Inspector({
-  state, selectedUid, readOnly, onObserve, onWait, onRequestSeal, onRequestLabel, onNotice,
+  state, selectedUid, readOnly, onObserve, onWait, onRequestSeal, onRequestLabel, onNotice, onRequestDiscard,
 }: Props) {
   const index = labStore.getIndex()
   const [addMl, setAddMl] = useState('10')
@@ -83,14 +84,23 @@ export function Inspector({
   }
 
   if (instance && !def) {
-    // 自定义试剂被删除后（TC-API-CUSTOM-004）：显示未知，不崩溃。
+    // 定义被删后的未知实例（US-57、BR-21）：可选中、可弃去，依赖操作被阻止。
     return (
       <aside className="inspector panel">
         <div className="panel-title">属性与操作</div>
         <div className="inspector-empty">
           <div className="empty-icon">⚠</div>
-          <p>未知试剂</p>
-          <span>该试剂已被删除，容器中的残留显示为未知</span>
+          <p>未知器材</p>
+          <span>该定义已被删除；可弃去，不能加液/开盖等</span>
+          <div style={{ marginTop: 14 }}>
+            <button
+              className="btn ghost"
+              disabled={readOnly}
+              onClick={() => onRequestDiscard(instance.uid)}
+            >
+              弃去
+            </button>
+          </div>
         </div>
       </aside>
     )

@@ -22,7 +22,7 @@ describe('试剂编辑器（TC-API-CUSTOM-001/003）', () => {
     const user = userEvent.setup()
     renderLibrary()
 
-    await user.click(screen.getByRole('button', { name: '＋ 新建试剂' }))
+    await user.click(screen.getByRole('button', { name: '＋试剂' }))
     await user.type(screen.getByLabelText('名称'), '台盼蓝指示剂')
     const color = screen.getByLabelText('颜色') as HTMLInputElement
     fireEvent.change(color, { target: { value: '#0066cc' } })
@@ -38,7 +38,7 @@ describe('试剂编辑器（TC-API-CUSTOM-001/003）', () => {
     expect(ITEM_MAP[custom!.id].color).toBe('#0066cc')
   })
 
-  it('内置试剂不显示删除入口；自定义试剂显示（CUSTOM-003）', () => {
+  it('v1.1：内置与自定义试剂均显示删除入口（US-56）；自定义另有编辑', () => {
     labStore.saveCustomReagent({
       name: `一次性试剂-${Date.now().toString(36)}`,
       color: '#336699',
@@ -47,14 +47,14 @@ describe('试剂编辑器（TC-API-CUSTOM-001/003）', () => {
     })
     renderLibrary()
 
-    // 内置：LB培养基卡片没有删除按钮
     const builtinCard = screen.getByText('LB培养基').closest('.item-card')!
-    expect(builtinCard.querySelector('button[title="删除"]')).toBeNull()
+    expect(builtinCard.querySelector('button[title="删除"]')).not.toBeNull()
+    expect(builtinCard.querySelector('button[title="编辑"]')).toBeNull()
 
-    // 自定义：有删除按钮
     const customName = labStore.customReagents().at(-1)!.name
     const customCard = screen.getByText(customName).closest('.item-card')!
     expect(customCard.querySelector('button[title="删除"]')).not.toBeNull()
+    expect(customCard.querySelector('button[title="编辑"]')).not.toBeNull()
   })
 
   it('编辑已有自定义试剂：改名保存后列表更新（CUSTOM-002 UI）', async () => {

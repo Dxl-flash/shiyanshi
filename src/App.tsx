@@ -511,6 +511,7 @@ export default function App() {
           onRequestSeal={requestSeal}
           onRequestLabel={requestLabel}
           onNotice={notice}
+          onRequestDiscard={requestDiscard}
         />
       </div>
       <Timeline
