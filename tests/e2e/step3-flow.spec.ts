@@ -477,17 +477,17 @@ test('倾倒：弹框 Esc 取消清源；无长按慢倒', async ({ page }) => {
   await expect(page.locator('.floating-hint')).toHaveCount(0)
 })
 
-test('摇瓶 25% 硬上限：面板加液钳制并提示；烧杯不受影响', async ({ page }) => {
+test('摇瓶 40% 硬上限：面板加液钳制并提示；烧杯不受影响', async ({ page }) => {
   await ready(page)
   const box = await canvasBox(page)
   const flask = await place(page, 'flask-250', 150, 180)
   const flaskItem = (await instances(page)).find((item) => item.uid === flask)!
   await page.mouse.click(box.x + flaskItem.x + 37, box.y + flaskItem.y + 48)
-  await page.getByLabel('体积').fill('100')
+  await page.getByLabel('体积').fill('120')
   await page.getByRole('button', { name: '加入' }).click()
-  await expect(page.locator('.toast')).toContainText('摇瓶最多装 25%')
+  await expect(page.locator('.toast')).toContainText('摇瓶最多装 40%')
   let list = await instances(page)
-  expect(list.find((item) => item.uid === flask)!.volumeUl).toBe(62_500)
+  expect(list.find((item) => item.uid === flask)!.volumeUl).toBe(100_000)
 
   const beaker = await place(page, 'beaker-250', 400, 180)
   const beakerItem = (await instances(page)).find((item) => item.uid === beaker)!

@@ -326,49 +326,49 @@ describe('配置与提示', () => {
   })
 })
 
-describe('摇瓶 25% 装载上限（BR-24、D-85）', () => {
-  it('面板加液超过 25% 时只加入可容纳部分并提示', () => {
+describe('摇瓶 40% 装载上限（BR-24、D-85）', () => {
+  it('面板加液超过 40% 时只加入可容纳部分并提示', () => {
     const p = place(empty(), 'flask-250')
     const result = executeCommand(p.state, {
       type: 'ADD_LIQUID',
       targetUid: p.uid,
       sourceKind: 'stock',
       reagentId: 'lb-broth',
-      volumeUl: 100_000,
+      volumeUl: 150_000,
       toolId: 'legacy-panel',
       freshTool: false,
     }, index)
     expect(result.ok).toBe(true)
-    expect(result.transferredUl).toBe(62_500)
-    expect(result.remainingUl).toBe(37_500)
-    expect(result.state.instances.find((item) => item.uid === p.uid)!.volumeUl).toBe(62_500)
-    expect(result.warnings.some((message) => message.includes('25%'))).toBe(true)
+    expect(result.transferredUl).toBe(100_000)
+    expect(result.remainingUl).toBe(50_000)
+    expect(result.state.instances.find((item) => item.uid === p.uid)!.volumeUl).toBe(100_000)
+    expect(result.warnings.some((message) => message.includes('40%'))).toBe(true)
   })
 
-  it('倾倒目标为摇瓶超过 25% 时钳制，余量留在源里（守恒）', () => {
+  it('倾倒目标为摇瓶超过 40% 时钳制，余量留在源里（守恒）', () => {
     let state = empty()
     const src = place(state, 'beaker-250')
     state = src.state
     const dst = place(state, 'flask-250', 200, 40)
     state = dst.state
-    state = add(state, src.uid, 100_000)
+    state = add(state, src.uid, 150_000)
     const result = executeCommand(state, {
-      type: 'POUR', sourceUid: src.uid, targetUid: dst.uid, volumeUl: 100_000,
+      type: 'POUR', sourceUid: src.uid, targetUid: dst.uid, volumeUl: 150_000,
     }, index)
     expect(result.ok).toBe(true)
-    expect(result.transferredUl).toBe(62_500)
+    expect(result.transferredUl).toBe(100_000)
     const sourceAfter = result.state.instances.find((item) => item.uid === src.uid)!
     const targetAfter = result.state.instances.find((item) => item.uid === dst.uid)!
-    expect(targetAfter.volumeUl).toBe(62_500)
-    expect(sourceAfter.volumeUl).toBe(37_500)
-    expect(sourceAfter.volumeUl + targetAfter.volumeUl).toBe(100_000)
+    expect(targetAfter.volumeUl).toBe(100_000)
+    expect(sourceAfter.volumeUl).toBe(50_000)
+    expect(sourceAfter.volumeUl + targetAfter.volumeUl).toBe(150_000)
   })
 
-  it('摇瓶已到 25% 上限时拒绝并提示，不产生动作', () => {
+  it('摇瓶已到 40% 上限时拒绝并提示，不产生动作', () => {
     let state = empty()
     const p = place(state, 'flask-250')
     state = p.state
-    state = add(state, p.uid, 62_500)
+    state = add(state, p.uid, 100_000)
     const before = state.actions.length
     const result = executeCommand(state, {
       type: 'ADD_LIQUID',
@@ -381,11 +381,11 @@ describe('摇瓶 25% 装载上限（BR-24、D-85）', () => {
     }, index)
     expect(result.ok).toBe(false)
     expect(result.rejection?.code).toBe('BR-24')
-    expect(result.rejection?.message).toContain('25%')
+    expect(result.rejection?.message).toContain('40%')
     expect(result.state.actions).toHaveLength(before)
   })
 
-  it('非摇瓶不受 25% 限制（烧杯仍按标称容量）', () => {
+  it('非摇瓶不受 40% 限制（烧杯仍按标称容量）', () => {
     const p = place(empty(), 'beaker-250')
     const result = executeCommand(p.state, {
       type: 'ADD_LIQUID',
@@ -405,15 +405,15 @@ describe('摇瓶 25% 装载上限（BR-24、D-85）', () => {
     const actions = [
       { id: 'p1', type: 'PLACE', time: 0, targetUid: 'src', payload: { itemId: 'beaker-250', x: 40, y: 40, sealState: 'open' }, note: '', deleted: false, matchedRuleIds: [] },
       { id: 'p2', type: 'PLACE', time: 1000, targetUid: 'dst', payload: { itemId: 'flask-250', x: 200, y: 40, sealState: 'open' }, note: '', deleted: false, matchedRuleIds: [] },
-      { id: 'p3', type: 'ADD_LIQUID', time: 2000, targetUid: 'src', payload: { sourceKind: 'stock', reagentId: 'lb-broth', volumeUl: 100_000, toolId: 'legacy-panel', freshTool: false }, note: '', deleted: false, matchedRuleIds: [] },
-      { id: 'p4', type: 'POUR', time: 3000, targetUid: 'dst', payload: { sourceUid: 'src', volumeUl: 100_000 }, note: '', deleted: false, matchedRuleIds: [] },
+      { id: 'p3', type: 'ADD_LIQUID', time: 2000, targetUid: 'src', payload: { sourceKind: 'stock', reagentId: 'lb-broth', volumeUl: 150_000, toolId: 'legacy-panel', freshTool: false }, note: '', deleted: false, matchedRuleIds: [] },
+      { id: 'p4', type: 'POUR', time: 3000, targetUid: 'dst', payload: { sourceUid: 'src', volumeUl: 150_000 }, note: '', deleted: false, matchedRuleIds: [] },
     ] as unknown as Action[]
     const result = replay(actions, actions.length, index, { ...DEFAULT_CONFIG }).state
     const src = result.instances.find((item) => item.uid === 'src')!
     const dst = result.instances.find((item) => item.uid === 'dst')!
-    expect(dst.volumeUl).toBe(62_500)
-    expect(src.volumeUl).toBe(37_500)
-    expect(src.volumeUl + dst.volumeUl).toBe(100_000)
+    expect(dst.volumeUl).toBe(100_000)
+    expect(src.volumeUl).toBe(50_000)
+    expect(src.volumeUl + dst.volumeUl).toBe(150_000)
   })
 })
 

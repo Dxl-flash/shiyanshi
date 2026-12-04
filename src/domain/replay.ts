@@ -180,7 +180,7 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       const requested = payload.volumeUl
       let actual = requested
       if (actual > remaining + 1e-9) {
-        // 摇瓶 25% 硬上限优先于超容量策略（BR-24）；其他容器按配置处理。
+        // 摇瓶 40% 硬上限优先于超容量策略（BR-24）；其他容器按配置处理。
         if (flaskTarget || state.config.overflowPolicy === 'overflow') actual = remaining
         else return invalid(state, '目标容量不足')
       }
@@ -249,7 +249,7 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
 
       let gain = requested
       if (gain > remaining + 1e-9) {
-        // 摇瓶 25% 硬上限优先于超容量策略（BR-24）；其他容器按配置处理。
+        // 摇瓶 40% 硬上限优先于超容量策略（BR-24）；其他容器按配置处理。
         if (flaskTarget || state.config.overflowPolicy === 'overflow') gain = remaining
         else return invalid(state, '目标容量不足')
       }

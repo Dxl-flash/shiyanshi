@@ -48,20 +48,20 @@ function sealed(instance: InstanceState): boolean {
 }
 
 /**
- * 摇瓶（visual=flask）硬装液上限 = 标称容量 × 25%（BR-24、D-85）。
- * 取整方向：向下取整到 1 μL，保证任何情况下都不超过精确的 25%。
+ * 摇瓶（visual=flask）硬装液上限 = 标称容量 × 40%（BR-24、D-85）。
+ * 取整方向：向下取整到 1 μL，保证任何情况下都不超过精确的 40%。
  */
-export const FLASK_MAX_FILL_RATIO = 0.25
+export const FLASK_MAX_FILL_RATIO = 0.4
 
 export function fillLimitUl(def: ContainerDef): number {
   if (def.visual !== 'flask') return def.capacityUl
   return Math.floor(def.capacityUl * FLASK_MAX_FILL_RATIO)
 }
 
-/** 目标到达装载上限时的统一提示（摇瓶说明 25% 规则，其他容器仍说已满）。 */
+/** 目标到达装载上限时的统一提示（摇瓶说明 40% 规则，其他容器仍说已满）。 */
 export function fillLimitMessage(def: ContainerDef): string {
   if (def.visual !== 'flask') return '目标容器已满'
-  return `摇瓶最多装 25%（${formatVolume(fillLimitUl(def))}）`
+  return `摇瓶最多装 40%（${formatVolume(fillLimitUl(def))}）`
 }
 
 function availableCapacity(def: ContainerDef, instance: InstanceState): number {
@@ -203,7 +203,7 @@ export function validateCommand(
         return { rejection: null, warnings, transferredUl: requested, remainingUl: 0, overflowUl: 0 }
       }
 
-      // 摇瓶 25% 是硬上限，优先于「超容量策略」：只加入可容纳部分并提示（BR-24、D-85）。
+      // 摇瓶 40% 是硬上限，优先于「超容量策略」：只加入可容纳部分并提示（BR-24、D-85）。
       if (targetDef.visual === 'flask') {
         return {
           rejection: null,
@@ -266,7 +266,7 @@ export function validateCommand(
       if (requested <= remainingCapacity + 1e-9) {
         return { rejection: null, warnings, transferredUl: requested, remainingUl: 0, overflowUl: 0 }
       }
-      // 摇瓶 25% 是硬上限，优先于「超容量策略」：只倒入可容纳部分并提示（BR-24、D-85）。
+      // 摇瓶 40% 是硬上限，优先于「超容量策略」：只倒入可容纳部分并提示（BR-24、D-85）。
       if (targetDef.visual === 'flask') {
         return {
           rejection: null,
