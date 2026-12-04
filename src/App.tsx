@@ -25,6 +25,7 @@ import {
   discardSyringe,
   discardTip,
   dispensed,
+  EPS,
   pickPourSource,
   selectPipette,
   selectTool,
@@ -386,9 +387,27 @@ export default function App() {
   const onVolume = (value: number) => setSession(setToolVolume(sessionRef.current, value, index))
   const onDiscardTool = () => {
     const current = sessionRef.current
-    if (current.tool === 'pipette') commitSession(discardTip(current))
-    else if (current.tool === 'serological') commitSession(discardSerological(current))
-    else if (current.tool === 'syringe') commitSession(discardSyringe(current))
+    if (current.tool === 'pipette') { commitSession(discardTip(current)); return }
+    if (current.tool !== 'serological' && current.tool !== 'syringe') return
+    const held = currentHeld(current)
+    if (held && held.volumeUl > EPS) {
+      // 带余液一键弃去（D-83）：先把余液排入弃去区（与 onDispenseWaste 同款，记排液守恒），成功后再弃整支。
+      const result = labStore.addLiquid({
+        sourceKind: held.sourceKind,
+        sourceUid: held.sourceUid,
+        reagentId: held.reagentId,
+        volumeUl: held.volumeUl,
+        toolId: toolIdForSession(current),
+        freshTool: held.freshIntake,
+        toWaste: true,
+      })
+      if (!result.ok) { notice(result.message ?? '操作被拒绝'); return }
+      const emptied = dispensed(current, result.transferredUl ?? held.volumeUl)
+      commitSession(current.tool === 'serological' ? discardSerological(emptied) : discardSyringe(emptied))
+      if (result.message) notice(result.message)
+      return
+    }
+    commitSession(current.tool === 'serological' ? discardSerological(current) : discardSyringe(current))
   }
 
   const startReplay = (step: number) => {

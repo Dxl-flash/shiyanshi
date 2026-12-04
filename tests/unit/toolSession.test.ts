@@ -154,16 +154,17 @@ describe('移液管、注射器、滤器（TC-UNIT-SINGLE-006～007）', () => {
   })
 })
 
-describe('移液管与注射器弃去（spec 5.4 流程 D；US-60 回选择）', () => {
-  it('移液管排空后可弃去并回「选择」，有余液时被阻止', () => {
+describe('移液管与注射器弃去（spec 5.4 流程 D；US-60 回选择；D-83 带液一键弃去）', () => {
+  it('带液时纯函数层仍拦截（上层会先排空再调用），排空后弃去回「选择」', () => {
     let session = takeSerological(selectTool(createSession(index), 'serological'), index)
     session = aspirate(session, source)
-    // 还有余液：不能弃去，工具不变。
+    // 带液直接调纯函数：拦截、工具不变（防线；正常路径由 App 先排入弃去区，D-83）。
     expect(discardSerological(session).serological.state).toBe('new')
     expect(discardSerological(session).tool).toBe('serological')
     expect(discardSerological(session).message).toContain('还有液体')
-    // 排空后：可以弃去，回选择工具（US-60）。
+    // 上层先排空（dispensed 到弃去区后 held 为空）：可以弃去，回选择工具（US-60）。
     session = dispensed(session, 1000)
+    expect(session.serological.held).toBeNull()
     const discarded = discardSerological(session)
     expect(discarded.serological.state).toBe('none')
     expect(discarded.serological.mark).toBeNull()

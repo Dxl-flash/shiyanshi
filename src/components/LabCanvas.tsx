@@ -306,7 +306,8 @@ export function LabCanvas({
     }
     if (current.tool === 'pipette' || current.tool === 'serological' || current.tool === 'syringe') {
       if (isWaste(x, y)) {
-        if (currentHeld(current)) onDispenseWaste()
+        // 移液管/注射器带余液点弃去区也一键成功（D-83）：App 层先排废再弃；退枪头（移液枪）仍只排液。
+        if (current.tool === 'pipette' && currentHeld(current)) onDispenseWaste()
         else onDiscardTool()
         return
       }

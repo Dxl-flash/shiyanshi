@@ -66,7 +66,8 @@ export function solutionSignature(contents: ContentPart[]): string {
     .join('|')
 }
 
-const EPS = 0.001
+/** 液体体积阈值；上层带余液一键弃去（D-83）与本模块拦截条件共用。 */
+export const EPS = 0.001
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))

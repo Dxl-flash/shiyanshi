@@ -343,6 +343,51 @@ test('移液管与注射器排空后点弃去区可弃去（spec 5.4 流程 D）
   await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
 })
 
+test('带余液一键弃去：按钮与弃去区都先排废再回「选择」（D-83）', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 120, 180)
+  const lbUid = await place(page, 'lb-broth', 330, 180)
+  await openBottle(page, lbUid)
+  const box = await canvasBox(page)
+
+  // 移液管带液 → 点浮动提示「弃去」按钮：余液记排液入弃去区，整支弃去，回「选择」。
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
+  await clickDock(page, 'serological')
+  await page.mouse.click(box.x + 356, box.y + 224)
+  await page.mouse.move(box.x + 250, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('内含')
+  await page.locator('.floating-hint').getByRole('button', { name: '弃去' }).click()
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
+  const afterButton = (await actions(page)).filter((action) => action.type === 'ADD_LIQUID')
+  expect(afterButton.at(-1)?.payload.toWaste).toBe(true)
+  expect(afterButton.at(-1)?.payload.volumeUl).toBeGreaterThan(0)
+
+  // 注射器带液 → 点弃去区：同样排废 + 弃去，回「选择」。
+  await page.locator('.toolrail-list').getByRole('button', { name: '注射器' }).click()
+  await clickDock(page, 'syringe')
+  await clickDock(page, 'filter')
+  await page.mouse.click(box.x + 356, box.y + 224)
+  await page.mouse.move(box.x + 250, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('内含')
+  await clickWaste(page)
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
+  const afterWaste = (await actions(page)).filter((action) => action.type === 'ADD_LIQUID')
+  expect(afterWaste.length).toBe(afterButton.length + 1)
+  expect(afterWaste.at(-1)?.payload.toWaste).toBe(true)
+
+  // 空液 + 按钮：不记排液，直接弃去回「选择」。
+  await page.locator('.toolrail-list').getByRole('button', { name: '移液管' }).click()
+  await clickDock(page, 'serological')
+  await page.mouse.move(box.x + 250, box.y + 420)
+  await expect(page.locator('.floating-hint')).toContainText('全新')
+  await page.locator('.floating-hint').getByRole('button', { name: '弃去' }).click()
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
+  expect((await actions(page)).filter((action) => action.type === 'ADD_LIQUID').length).toBe(afterWaste.length)
+})
+
 test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
