@@ -1,12 +1,19 @@
 import { useState } from 'react'
-import { labStore } from '../engine/store'
+import { labStore, useLabState } from '../engine/store'
 import type { RuleDef } from '../domain/rules'
 import { downloadBlob } from '../recorder/recorder'
+import { ReagentPicker } from './ReagentPicker'
 
 /**
  * 反应规则管理（US-55/65、spec 5.3）：
  * 列表 / 新建编辑 / 校验保存到本地覆盖 / 恢复默认 / 导出。
  * 只产出规则数据，不执行用户代码（D-77）。
+ *
+ * v1.1 规则 UX：
+ * - 试剂选择统一用可搜索选择器，显示「名称（id）」；可手动输入未知 id。
+ * - 加入物两种语义：恰好只有这一种（kind=reagent）/ 至少含全部组分（kind=mixture）。
+ * - 目标主条件是「操作前已含（全部）」（target.allOf）；anyOf/noneOf/everAdded
+ *   保留在高级折叠中，编辑旧规则时原样保存。
  */
 
 interface Props {
@@ -30,6 +37,8 @@ const EFFECT_TYPES = [
   { value: 'text', label: '文字提示' },
 ] as const
 
+const TARGET_KEYS = ['allOf', 'anyOf', 'noneOf', 'everAdded'] as const
+
 interface EditorState {
   id: string
   name: string
@@ -37,8 +46,12 @@ interface EditorState {
   operation: string
   addedKind: 'reagent' | 'mixture'
   addedReagentId: string
-  addedAllOf: string
-  targetAllOf: string
+  addedAllOf: string[]
+  targetAllOf: string[]
+  /** null = 旧规则没有该字段；数组 = 原样保留（含空数组）。 */
+  targetAnyOf: string[] | null
+  targetNoneOf: string[] | null
+  targetEverAdded: string[] | null
   effectType: string
   effectColor: string
   effectText: string
@@ -53,8 +66,11 @@ function emptyEditor(): EditorState {
     operation: 'addLiquid',
     addedKind: 'reagent',
     addedReagentId: 'lb-broth',
-    addedAllOf: '',
-    targetAllOf: '',
+    addedAllOf: [],
+    targetAllOf: [],
+    targetAnyOf: null,
+    targetNoneOf: null,
+    targetEverAdded: null,
     effectType: 'colorChange',
     effectColor: '#d64545',
     effectText: '',
@@ -68,13 +84,16 @@ function toRuleDef(state: EditorState): RuleDef {
   if (op?.needsAdded) {
     trigger.added = state.addedKind === 'reagent'
       ? { kind: 'reagent', reagentId: state.addedReagentId.trim() }
-      : {
-          kind: 'mixture',
-          allOf: state.addedAllOf.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean),
-        }
+      : { kind: 'mixture', allOf: [...state.addedAllOf] }
   }
-  const allOf = state.targetAllOf.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean)
-  if (allOf.length > 0) trigger.target = { allOf }
+
+  // 无损保留目标高级字段：null 表示原文没有该键，不写出。
+  const target: Record<string, unknown> = {}
+  if (state.targetAllOf.length > 0) target.allOf = [...state.targetAllOf]
+  if (state.targetAnyOf !== null) target.anyOf = [...state.targetAnyOf]
+  if (state.targetNoneOf !== null) target.noneOf = [...state.targetNoneOf]
+  if (state.targetEverAdded !== null) target.everAdded = [...state.targetEverAdded]
+  if (Object.keys(target).length > 0) trigger.target = target
 
   const effect: Record<string, unknown> = { type: state.effectType, durationSec: state.effectDuration }
   if (state.effectType === 'colorChange') effect.color = state.effectColor
@@ -90,6 +109,12 @@ function toRuleDef(state: EditorState): RuleDef {
   }
 }
 
+function asStringArray(value: unknown): string[] | null {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+    ? [...value]
+    : null
+}
+
 function fromRuleDef(rule: RuleDef): EditorState {
   const trigger = rule.trigger
   const operation = typeof trigger.operation === 'string' ? trigger.operation : 'addLiquid'
@@ -103,8 +128,11 @@ function fromRuleDef(rule: RuleDef): EditorState {
     operation,
     addedKind: added?.kind === 'mixture' ? 'mixture' : 'reagent',
     addedReagentId: typeof added?.reagentId === 'string' ? added.reagentId : 'lb-broth',
-    addedAllOf: Array.isArray(added?.allOf) ? (added.allOf as string[]).join(', ') : '',
-    targetAllOf: Array.isArray(target?.allOf) ? (target.allOf as string[]).join(', ') : '',
+    addedAllOf: asStringArray(added?.allOf) ?? [],
+    targetAllOf: asStringArray(target?.allOf) ?? [],
+    targetAnyOf: asStringArray(target?.anyOf),
+    targetNoneOf: asStringArray(target?.noneOf),
+    targetEverAdded: asStringArray(target?.everAdded),
     effectType: typeof effect?.type === 'string' ? effect.type : 'colorChange',
     effectColor: typeof effect?.color === 'string' ? effect.color : '#d64545',
     effectText: typeof effect?.text === 'string' ? effect.text : '',
@@ -112,12 +140,91 @@ function fromRuleDef(rule: RuleDef): EditorState {
   }
 }
 
+/** 规则引用的全部试剂 id（列表展示用）。 */
+function ruleReferenceIds(rule: RuleDef): string[] {
+  const ids = new Set<string>()
+  const added = rule.trigger.added as Record<string, unknown> | undefined
+  if (typeof added?.reagentId === 'string') ids.add(added.reagentId)
+  const addedAllOf = asStringArray(added?.allOf)
+  if (addedAllOf) addedAllOf.forEach((id) => ids.add(id))
+  const target = rule.trigger.target as Record<string, unknown> | undefined
+  for (const key of TARGET_KEYS) {
+    const list = asStringArray(target?.[key])
+    if (list) list.forEach((id) => ids.add(id))
+  }
+  return [...ids]
+}
+
 export function RulesPanel({ onClose }: Props) {
+  useLabState()
   const raw = labStore.getRawRuleSet()
   const source = labStore.getRuleSource()
+  const reagents = labStore.listReagents()
+  const reagentById = new Map(reagents.map((reagent) => [reagent.id, reagent]))
   const [editing, setEditing] = useState<EditorState | null>(null)
   const [errors, setErrors] = useState<string[]>([])
   const [message, setMessage] = useState('')
+
+  const displayName = (id: string): string => {
+    const reagent = reagentById.get(id)
+    return reagent ? `${reagent.name}（${id}）` : id
+  }
+
+  const describeEffect = (state: EditorState): string => {
+    const seconds = `${state.effectDuration} 秒`
+    switch (state.effectType) {
+      case 'noChange':
+        return '无变化'
+      case 'colorChange':
+        return `变色（${state.effectColor}）${seconds}`
+      case 'bubbles':
+        return `气泡 ${seconds}`
+      case 'text':
+        return `文字「${state.effectText || '（无文字）'}」${seconds}`
+      default:
+        return state.effectType
+    }
+  }
+
+  const describeAdvanced = (state: EditorState): string => {
+    const parts: string[] = []
+    if (state.targetAnyOf && state.targetAnyOf.length > 0) {
+      parts.push(`任一含 ${state.targetAnyOf.map(displayName).join('、')}`)
+    }
+    if (state.targetNoneOf && state.targetNoneOf.length > 0) {
+      parts.push(`不含 ${state.targetNoneOf.map(displayName).join('、')}`)
+    }
+    if (state.targetEverAdded && state.targetEverAdded.length > 0) {
+      parts.push(`曾经加入过 ${state.targetEverAdded.map(displayName).join('、')}`)
+    }
+    return parts.join('，')
+  }
+
+  const previewSentence = (state: EditorState): string => {
+    const op = OPERATIONS.find((item) => item.value === state.operation)
+    const targetPhrase = state.targetAllOf.length > 0
+      ? `操作前已含 ${state.targetAllOf.map(displayName).join('、')}`
+      : '任意目标容器'
+
+    let actionPhrase: string
+    if (op?.needsAdded) {
+      const verb = state.operation === 'pour' ? '倒入' : '加入'
+      if (state.addedKind === 'reagent') {
+        const reagent = state.addedReagentId ? displayName(state.addedReagentId) : '（未选择试剂）'
+        actionPhrase = `把恰好只有「${reagent}」的液体${verb}`
+      } else {
+        const parts = state.addedAllOf.length > 0
+          ? state.addedAllOf.map(displayName).join('、')
+          : '（未选择组分）'
+        actionPhrase = `把至少含「${parts}」的液体${verb}`
+      }
+    } else {
+      actionPhrase = op?.label ?? state.operation
+    }
+
+    const advanced = describeAdvanced(state)
+    return `当【${actionPhrase}】【${targetPhrase}】时 → ${describeEffect(state)}${advanced ? `；另需：${advanced}` : ''}`
+  }
 
   const startNew = () => {
     setErrors([])
@@ -150,6 +257,17 @@ export function RulesPanel({ onClose }: Props) {
     if (!editing.name.trim()) {
       setErrors(['请填写规则名称'])
       return
+    }
+    const op = OPERATIONS.find((item) => item.value === editing.operation)
+    if (op?.needsAdded) {
+      if (editing.addedKind === 'reagent' && !editing.addedReagentId.trim()) {
+        setErrors(['请选择「加入的液体恰好只有这一种」的试剂'])
+        return
+      }
+      if (editing.addedKind === 'mixture' && editing.addedAllOf.length === 0) {
+        setErrors(['请至少选择一种「至少含」的组分'])
+        return
+      }
     }
     const def = toRuleDef(editing)
     const exists = raw.rules.some((r) => r.id === def.id)
@@ -203,23 +321,31 @@ export function RulesPanel({ onClose }: Props) {
               {raw.rules.length === 0 && (
                 <div className="empty-hint">还没有规则，点「新建规则」开始</div>
               )}
-              {raw.rules.map((rule) => (
-                <div key={rule.id} className="rules-row" data-enabled={rule.enabled !== false ? '1' : '0'}>
-                  <label className="hint" style={{ width: 'auto', display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-                    <input
-                      type="checkbox"
-                      checked={rule.enabled !== false}
-                      onChange={() => toggleRule(rule)}
-                      aria-label={`启用${rule.name}`}
-                    />
-                    启用
-                  </label>
-                  <span className="rules-name">{rule.name}</span>
-                  <span className="hint mono">{rule.id}</span>
-                  <button className="btn tiny" onClick={() => startEdit(rule)}>编辑</button>
-                  <button className="btn tiny" onClick={() => removeRule(rule.id)}>删除</button>
-                </div>
-              ))}
+              {raw.rules.map((rule) => {
+                const refs = ruleReferenceIds(rule)
+                return (
+                  <div key={rule.id} className="rules-row" data-enabled={rule.enabled !== false ? '1' : '0'}>
+                    <label className="hint" style={{ width: 'auto', display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={rule.enabled !== false}
+                        onChange={() => toggleRule(rule)}
+                        aria-label={`启用${rule.name}`}
+                      />
+                      启用
+                    </label>
+                    <div className="rules-main">
+                      <span className="rules-name">{rule.name}</span>
+                      {refs.length > 0 && (
+                        <span className="rules-refs">引用：{refs.map(displayName).join('、')}</span>
+                      )}
+                    </div>
+                    <span className="hint mono">{rule.id}</span>
+                    <button className="btn tiny" onClick={() => startEdit(rule)}>编辑</button>
+                    <button className="btn tiny" onClick={() => removeRule(rule.id)}>删除</button>
+                  </div>
+                )
+              })}
             </div>
           </>
         )}
@@ -247,61 +373,108 @@ export function RulesPanel({ onClose }: Props) {
                 ))}
               </select>
             </div>
+
             {OPERATIONS.find((op) => op.value === editing.operation)?.needsAdded && (
               <>
-                <div className="modal-row">
-                  <label>加入的是</label>
-                  <label className="hint">
+                <div className="rule-field">
+                  <div className="rule-label">加入的液体</div>
+                  <label className="radio-line">
                     <input
                       type="radio"
-                      name="added-kind"
+                      name="rule-added-kind"
                       checked={editing.addedKind === 'reagent'}
                       onChange={() => setEditing({ ...editing, addedKind: 'reagent' })}
                     />
-                    {' '}某试剂
+                    {' '}恰好只有这一种试剂
                   </label>
-                  <label className="hint">
+                  <label className="radio-line">
                     <input
                       type="radio"
-                      name="added-kind"
+                      name="rule-added-kind"
                       checked={editing.addedKind === 'mixture'}
                       onChange={() => setEditing({ ...editing, addedKind: 'mixture' })}
                     />
-                    {' '}混合物
+                    {' '}至少含以下全部组分
                   </label>
                 </div>
+
                 {editing.addedKind === 'reagent' ? (
-                  <div className="modal-row">
-                    <label htmlFor="rule-added">试剂 id</label>
-                    <input
-                      id="rule-added"
-                      value={editing.addedReagentId}
-                      onChange={(e) => setEditing({ ...editing, addedReagentId: e.target.value })}
-                      placeholder="lb-broth"
+                  <div className="rule-field">
+                    <ReagentPicker
+                      options={reagents}
+                      selected={editing.addedReagentId ? [editing.addedReagentId] : []}
+                      onChange={(ids) => setEditing({ ...editing, addedReagentId: ids[0] ?? '' })}
+                      ariaLabel="加入的试剂"
+                      placeholder="搜索试剂名称或 id，回车选择"
                     />
+                    <p className="field-note">「恰好」= 源里只有这一种；含它的混合物不会命中。</p>
                   </div>
                 ) : (
-                  <div className="modal-row">
-                    <label htmlFor="rule-mix">成分 id</label>
-                    <input
-                      id="rule-mix"
-                      value={editing.addedAllOf}
-                      onChange={(e) => setEditing({ ...editing, addedAllOf: e.target.value })}
-                      placeholder="id1, id2"
+                  <div className="rule-field">
+                    <ReagentPicker
+                      options={reagents}
+                      selected={editing.addedAllOf}
+                      onChange={(ids) => setEditing({ ...editing, addedAllOf: ids })}
+                      multiple
+                      ariaLabel="加入物至少含组分"
+                      placeholder="搜索并添加组分，可多选"
                     />
+                    <p className="field-note">源里可以多出其他成分，只要这些组分都在就算命中。</p>
                   </div>
                 )}
               </>
             )}
-            <div className="modal-row">
-              <label htmlFor="rule-target">目标须含</label>
-              <input
-                id="rule-target"
-                value={editing.targetAllOf}
-                onChange={(e) => setEditing({ ...editing, targetAllOf: e.target.value })}
-                placeholder="试剂 id，逗号分隔；可空"
+
+            <div className="rule-field">
+              <div className="rule-label" id="rule-target-label">操作前，目标容器已含（全部）</div>
+              <ReagentPicker
+                options={reagents}
+                selected={editing.targetAllOf}
+                onChange={(ids) => setEditing({ ...editing, targetAllOf: ids })}
+                multiple
+                ariaLabel="操作前目标已含"
+                placeholder="搜索并添加目标已有试剂，可多选"
               />
+              <p className="field-note">判断发生在操作前；本次加入的液体不算目标已有成分。</p>
             </div>
+
+            <details className="rules-advanced">
+              <summary>高级目标条件（anyOf / noneOf / everAdded）</summary>
+              <p className="field-note">
+                旧规则或手写文件里的字段；不改动会原样保存。这里的条件与「操作前已含」同时满足才命中。
+              </p>
+              <div className="rule-field">
+                <div className="rule-label">任一含（anyOf）</div>
+                <ReagentPicker
+                  options={reagents}
+                  selected={editing.targetAnyOf ?? []}
+                  onChange={(ids) => setEditing({ ...editing, targetAnyOf: ids })}
+                  multiple
+                  ariaLabel="目标任一含"
+                />
+              </div>
+              <div className="rule-field">
+                <div className="rule-label">不含（noneOf）</div>
+                <ReagentPicker
+                  options={reagents}
+                  selected={editing.targetNoneOf ?? []}
+                  onChange={(ids) => setEditing({ ...editing, targetNoneOf: ids })}
+                  multiple
+                  ariaLabel="目标不含"
+                />
+              </div>
+              <div className="rule-field">
+                <div className="rule-label">曾经加入过（everAdded）</div>
+                <ReagentPicker
+                  options={reagents}
+                  selected={editing.targetEverAdded ?? []}
+                  onChange={(ids) => setEditing({ ...editing, targetEverAdded: ids })}
+                  multiple
+                  ariaLabel="目标曾经加入"
+                />
+              </div>
+            </details>
+
             <div className="modal-row">
               <label htmlFor="rule-effect">表现</label>
               <select
@@ -348,6 +521,12 @@ export function RulesPanel({ onClose }: Props) {
                 />
               </div>
             )}
+
+            <div className="rules-preview" role="status" aria-live="polite">
+              <span className="hint">预览：</span>
+              {previewSentence(editing)}
+            </div>
+
             <div className="modal-actions">
               <button className="btn ghost" onClick={() => setEditing(null)}>取消</button>
               <button className="btn ghost" onClick={() => { setErrors([]); setMessage('') }}>清空提示</button>

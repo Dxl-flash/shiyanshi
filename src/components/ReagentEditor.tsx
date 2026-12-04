@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReagentDef } from '../domain/types'
-import { labStore } from '../engine/store'
+import { labStore, REAGENT_ID_PATTERN } from '../engine/store'
+import { CopyIdButton } from './ReagentPicker'
 
 interface Props {
   /** null=新建；否则编辑该自定义试剂。 */
@@ -21,6 +22,7 @@ const APPEARANCES: { value: ReagentDef['appearance']; label: string }[] = [
  */
 export function ReagentEditor({ editing, onClose }: Props) {
   const [name, setName] = useState(editing?.name ?? '')
+  const [code, setCode] = useState('')
   const [color, setColor] = useState(editing?.color ?? '#7fb3e0')
   const [volumeMl, setVolumeMl] = useState(String((editing?.bottleVolumeUl ?? 500_000) / 1000))
   const [appearance, setAppearance] = useState<ReagentDef['appearance']>(editing?.appearance ?? 'clear')
@@ -29,6 +31,7 @@ export function ReagentEditor({ editing, onClose }: Props) {
 
   useEffect(() => {
     setName(editing?.name ?? '')
+    setCode('')
     setColor(editing?.color ?? '#7fb3e0')
     setVolumeMl(String((editing?.bottleVolumeUl ?? 500_000) / 1000))
     setAppearance(editing?.appearance ?? 'clear')
@@ -37,9 +40,21 @@ export function ReagentEditor({ editing, onClose }: Props) {
   }, [editing])
 
   const save = () => {
+    const ruleCode = editing ? '' : code.trim()
+    if (ruleCode) {
+      if (!REAGENT_ID_PATTERN.test(ruleCode)) {
+        setError('规则代号只能包含小写字母、数字和短横线（例如 my-reagent-1）')
+        return
+      }
+      if (!labStore.isReagentIdAvailable(ruleCode)) {
+        setError(`规则代号「${ruleCode}」已被占用，请换一个`)
+        return
+      }
+    }
     const volumeMlNumber = Number(volumeMl)
+    const explicitId = editing ? editing.id : (ruleCode || undefined)
     const result = labStore.saveCustomReagent({
-      id: editing?.id,
+      id: explicitId,
       name,
       color,
       appearance,
@@ -68,6 +83,26 @@ export function ReagentEditor({ editing, onClose }: Props) {
             autoFocus
           />
         </div>
+
+        {editing ? (
+          <div className="modal-row">
+            <label>规则 id</label>
+            <span className="mono" id="reagent-id">{editing.id}</span>
+            <span className="hint">编辑既有试剂不改 id（避免旧规则失效）</span>
+            <CopyIdButton id={editing.id} />
+          </div>
+        ) : (
+          <div className="modal-row">
+            <label htmlFor="reagent-code">规则代号</label>
+            <input
+              id="reagent-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="可选，留空自动生成"
+            />
+            <span className="hint">写规则时使用的 id；限小写字母/数字/短横线</span>
+          </div>
+        )}
 
         <div className="modal-row">
           <label htmlFor="reagent-color">颜色</label>

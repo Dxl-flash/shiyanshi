@@ -89,6 +89,38 @@ function feedback(result: CommandResult): StoreFeedback {
   }
 }
 
+/** 规则代号格式：小写字母、数字、短横线（data-formats 1.1 标识约定）。 */
+export const REAGENT_ID_PATTERN = /^[a-z0-9-]+$/
+
+/**
+ * 复制文本到剪贴板（界面「复制 id」用）。
+ * 优先 Clipboard API；不可用时回退隐藏 textarea + execCommand。
+ */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 权限/非安全上下文：走回退
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(area)
+    return ok
+  } catch {
+    return false
+  }
+}
+
 export class LabStore {
   private index: ContentPackIndex
   /** 内容包原始索引（不含自定义试剂）；自定义试剂在其上叠加派生。 */
@@ -224,6 +256,23 @@ export class LabStore {
   /** 全部自定义试剂（随方案存档）。 */
   customReagents(): ReagentDef[] {
     return [...this.archive.customReagents]
+  }
+
+  /** 全部可用试剂（内置 + 当前存档自定义），按 id 排序，供界面显示「名称（id）」。 */
+  listReagents(): ReagentDef[] {
+    return [...this.index.reagents.values()].sort((a, b) => a.id.localeCompare(b.id))
+  }
+
+  /**
+   * 规则代号是否可用（新建自定义试剂用）：
+   * 格式 [a-z0-9-]+；且不与内容包内置或其它自定义试剂冲突。
+   * excludeId 用于编辑时忽略自身（编辑既有试剂不改 id）。
+   */
+  isReagentIdAvailable(id: string, excludeId?: string): boolean {
+    if (!REAGENT_ID_PATTERN.test(id)) return false
+    if (id === excludeId) return true
+    if (this.baseIndex.reagents.has(id)) return false
+    return !this.archive.customReagents.some((item) => item.id === id)
   }
 
   /** 台上内容物引用某试剂的次数（删除前确认用，US-05）。 */

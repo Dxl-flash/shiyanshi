@@ -193,7 +193,9 @@ export function Inspector({
             <div className="sub-title">面板加液（精确输入）</div>
             <div className="add-row">
               <select value={reagentId} onChange={(e) => setReagentId(e.target.value)} aria-label="选择试剂" disabled={readOnly}>
-                {reagents.map((r) => <option key={r.id} value={r.id}>{r.shortName}</option>)}
+                {reagents.map((r) => (
+                  <option key={r.id} value={r.id}>{r.shortName}（{r.id}）</option>
+                ))}
               </select>
               <input
                 type="number"

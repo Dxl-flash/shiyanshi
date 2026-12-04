@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ItemGlyph, ItemLibrary } from '../../src/components/ItemLibrary'
+import { labStore } from '../../src/engine/store'
 import type { ItemCategory } from '../../src/types'
 
 function glyphSvg(category: ItemCategory, visual?: string): string {
@@ -55,6 +56,28 @@ describe('器材库组件', () => {
     expect(dish).not.toBe(tube)
     expect(dish).not.toBe(flask)
     expect(tube).not.toBe(flask)
+  })
+
+  it('试剂卡片显示规则 id（内置与自建均可见）', () => {
+    labStore.saveCustomReagent({
+      name: `带 id 的试剂-${Date.now().toString(36)}`,
+      color: '#3a6ea5',
+      appearance: 'clear',
+      bottleVolumeUl: 100_000,
+    })
+    const custom = labStore.customReagents().at(-1)!
+    render(
+      <ItemLibrary
+        onDragStartItem={() => {}}
+        onDragEndItem={() => {}}
+        onQuickAdd={() => {}}
+      />,
+    )
+
+    expect(screen.getByText('id: lb-broth')).toBeInTheDocument()
+    expect(screen.getByText(`id: ${custom.id}`)).toBeInTheDocument()
+    expect(screen.getByLabelText('复制 id lb-broth')).toBeInTheDocument()
+    expect(screen.getByLabelText(`复制 id ${custom.id}`)).toBeInTheDocument()
   })
 
   it('试剂显示试剂瓶图标，与摇瓶不同', () => {

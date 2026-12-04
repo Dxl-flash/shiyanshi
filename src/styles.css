@@ -93,6 +93,9 @@ button, input, select { font-family: inherit; }
 .item-info { min-width: 0; }
 .item-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .item-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.item-id-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; }
+.item-id { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copy-id { font-size: 9px !important; padding: 1px 5px !important; }
 .library-foot { padding: 9px 12px; font-size: 10px; color: var(--muted); border-top: 1px solid var(--line); }
 .empty-hint { font-size: 11px; color: var(--muted); text-align: center; padding: 20px 0; }
 
@@ -419,6 +422,46 @@ input[type=color] { width: 42px; height: 28px; padding: 2px; background: #fff; b
   background: var(--amber-soft); color: var(--amber); font-size: 11px; line-height: 1.5;
 }
 .rules-editor { border-top: 1px solid var(--line); padding-top: 10px; }
+.rules-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rules-main .rules-name { flex: none; width: 100%; }
+.rules-refs { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rule-field { margin-bottom: 13px; }
+.rule-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.radio-line { display: inline-flex; align-items: center; gap: 4px; margin-right: 14px; font-size: 12px; color: var(--text); cursor: pointer; }
+.field-note { margin: 5px 0 0; font-size: 10px; color: var(--muted); line-height: 1.5; }
+.reagent-picker { position: relative; }
+.reagent-picker-input { width: 100%; }
+.reagent-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.reagent-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  padding: 2px 4px 2px 7px; border: 1px solid #B7CCFA; background: var(--accent-soft);
+  border-radius: 999px; font-size: 10px; color: var(--accent);
+}
+.reagent-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reagent-chip-remove {
+  border: none; background: transparent; color: var(--accent);
+  cursor: pointer; font-size: 12px; line-height: 1; padding: 0 2px;
+}
+.reagent-picker-menu {
+  position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin-top: 2px;
+  max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: var(--shadow-modal); padding: 4px;
+}
+.reagent-option {
+  display: block; width: 100%; text-align: left; border: none; background: transparent;
+  padding: 6px 8px; border-radius: 6px; font-size: 11px; color: var(--text); cursor: pointer;
+}
+.reagent-option:hover, .reagent-option.selected { background: var(--accent-soft); color: var(--accent); }
+.reagent-option.manual { border-top: 1px solid var(--line); margin-top: 2px; color: var(--muted); }
+.reagent-picker-tip { padding: 4px 8px; font-size: 9px; color: var(--muted); }
+.rules-advanced { margin: 4px 0 13px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.rules-advanced summary { cursor: pointer; font-size: 11px; color: var(--muted); }
+.rules-advanced[open] summary { margin-bottom: 8px; }
+.rules-preview {
+  margin-top: 12px; padding: 8px 10px; background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 6px; font-size: 11px;
+  line-height: 1.6; color: var(--text);
+}
 .progress-track {
   position: relative; height: 24px; background: var(--panel-2); border-radius: 6px;
   overflow: hidden; margin-top: 16px; display: flex; align-items: center;

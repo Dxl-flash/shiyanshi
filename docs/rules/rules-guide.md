@@ -1,7 +1,8 @@
 # 反应规则编写指南
 
-> 对应 spec **v1.13** 第 6.6 节、US-50～US-55、US-65～US-66、BR-17、BR-20、BR-22、D-63、D-77。
+> 对应 spec **v1.18** 第 6.6 节、US-50～US-55、US-65～US-66、BR-17、BR-20、BR-22、D-63、D-77。
 > **v1.1 起推荐用界面**：顶栏「规则」→ 新建/编辑/保存（立即生效）→ 可恢复默认、导出备份。手改 `rules.json` 仍可用，但本地有修改时**本地优先**。
+> **v1.1 规则界面**：试剂下拉统一显示「名称（id）」；加入物分「恰好只有这一种」与「至少含以下全部组分」；目标主条件是「操作前已含」。
 >
 > 这份文档是给**写规则的人**看的，不需要懂代码。规则的字段级格式以 `docs/design/data-formats.md` 第 3 节为准；两者冲突时以 spec 为准。
 
@@ -25,7 +26,7 @@
 ### 路径 A：界面编辑（推荐，US-55）
 
 1. 顶栏点 **「规则」** 打开规则管理。
-2. **「＋ 新建规则」** → 填名称、操作类型、加入的是什么、目标须含、表现 → **保存**。
+2. **「＋ 新建规则」** → 填名称、操作类型、加入的是什么、目标条件、表现 → **保存**。试剂从下拉里搜索选择，选项直接显示「名称（id）」；列表里没有的 id 也可以手动输入后回车。
 3. 保存写入浏览器本地（`biolab-rules-user-v1`），**立即生效**，一般不用刷新。
 4. 列表里可勾选启用/停用、编辑、删除。
 5. **「恢复默认」** 清掉本地修改，回到站点默认文件。
@@ -72,8 +73,8 @@
   "enabled": true,
   "trigger": {
     "operation": "addLiquid",
-    "added": { "kind": "reagent", "reagentId": "reagent-a" },
-    "target": { "allOf": ["reagent-b"] }
+    "added": { "kind": "reagent", "reagentId": "ampicillin" },
+    "target": { "allOf": ["lb-broth"] }
   },
   "effects": [
     { "type": "colorChange", "color": "#d64545", "durationSec": 2 },
@@ -84,7 +85,7 @@
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `id` | 是 | 规则标识，文件内唯一；建议用英文短横线 |
+| `id` | 是 | 规则标识，文件内唯一；建议用英文短横线。界面新建时自动生成 |
 | `name` | 是 | 展示名；时间线会标注命中的规则名 |
 | `enabled` | 否 | 默认 `true`；改成 `false` 可临时停用 |
 | `trigger` | 是 | 什么时候检查这条规则 |
@@ -113,39 +114,49 @@
 只对 `addLiquid` 和 `pour` 有效：
 
 ```json
-{ "kind": "reagent", "reagentId": "reagent-a" }
+{ "kind": "reagent", "reagentId": "ampicillin" }
 ```
 
 ```json
-{ "kind": "mixture", "allOf": ["plasmid", "buffer"] }
+{ "kind": "mixture", "allOf": ["lb-broth", "ampicillin"] }
 ```
 
-- `reagent`：加入物必须是这一种试剂。
-- `mixture`：加入物必须**同时含有**列出的全部成分。用于「质粒 + buffer 的复合物」。
+界面上是二选一：
+
+- **「加入的液体恰好只有这一种试剂」** → `kind: "reagent"`。加入物**恰好只有这一种**：源里只有它，不含别的成分；含它的混合物**不会**命中。
+- **「加入的液体至少含以下全部组分」** → `kind: "mixture"`。加入物**至少含**列出的全部组分，源里可以多出其他成分。
+
+> 例：`kind: "reagent"` + `ampicillin` 只匹配「纯氨苄」；如果源是「LB + 氨苄」的混合液，要用 `kind: "mixture"` + `allOf: ["lb-broth", "ampicillin"]`。
+
+> **怎么找试剂 id**：不用翻 JSON。器材库的试剂卡片、试剂编辑器、规则下拉都显示 **名称（id）**，旁边有 **「复制 id」**。自建试剂同样有 id：新建时可自填「规则代号」（限小写字母/数字/短横线，且不与已有 id 重复），留空则自动生成 `custom-…`；编辑已有试剂**不会**改 id。
 
 ### 4.3 目标容器里要有什么
+
+**判断发生在操作前**：用这一步操作发生前目标容器里的内容物判断。本次加入/倒入的液体**不算**目标已有成分。界面的主条件「操作前，目标容器已含（全部）」对应 `target.allOf`。
 
 四个数组都填试剂 id；空数组表示不限制，可以省略。
 
 ```json
 {
   "target": {
-    "allOf": ["cell"],
-    "anyOf": [],
-    "noneOf": [],
-    "everAdded": []
+    "allOf": ["lb-broth"],
+    "anyOf": ["water"],
+    "noneOf": ["ampicillin"],
+    "everAdded": ["dmem"]
   }
 }
 ```
 
 | 字段 | 含义 | 什么时候用 |
 |---|---|---|
-| `allOf` | 目标**现在**必须全部含有 | 「细胞里现在有质粒」 |
-| `anyOf` | 目标现在至少含有其中一种 | 「含细胞或组织」 |
-| `noneOf` | 目标现在不含其中任何一种 | 「不含抗生素」 |
-| `everAdded` | 目标**曾经**加入过 | 成分可能已被前一条规则消耗掉 |
+| `allOf` | **操作前**目标全部含有（界面主条件） | 「加入前瓶里已有 LB」 |
+| `anyOf` | **操作前**目标至少含有其中一种 | 「含细胞或组织」 |
+| `noneOf` | **操作前**目标不含其中任何一种 | 「不含抗生素」 |
+| `everAdded` | 目标**曾经**加入过（只看历史记录） | 成分可能已被前一条规则消耗掉 |
 
-**`allOf` 和 `everAdded` 的区别**：`allOf` 看现在，`everAdded` 看历史（只增不减）。如果前一条规则把质粒消耗掉了，第二条要用 `everAdded` 才能判断「曾经加过质粒」。
+> 界面上 `allOf` 是主输入框；`anyOf`、`noneOf`、`everAdded` 收在「高级目标条件」折叠区。编辑旧规则时，这三个字段会**原样保留**，不改动就不会丢。
+
+**`allOf` 和 `everAdded` 的区别**：`allOf` 看操作前**现在**有什么，`everAdded` 看**历史**（只增不减）。如果前一条规则把质粒消耗掉了，第二条要用 `everAdded` 才能判断「曾经加过质粒」。
 
 ---
 
@@ -199,6 +210,12 @@
 
 打开不同存档时会重新校验规则。**两边都不存在的试剂**才视为错误，跳过该条规则。给自定义试剂写规则时，确保当前实验里已经创建了它。
 
+自建试剂也有 id，且界面始终可见：
+
+- 器材库卡片、试剂编辑器、规则下拉都显示 **名称（id）**，旁边可**复制 id**。
+- 新建试剂时可填「规则代号」作为 id（限 `[a-z0-9-]`，且不能与已有 id 重复）；留空自动生成 `custom-…`。
+- 编辑已有试剂**不改 id**，避免引用它的旧规则失效。
+
 ---
 
 ## 8. 时间怎么写
@@ -214,83 +231,83 @@
 ## 9. 写一条规则的五个步骤
 
 1. **想清楚场景**：「把什么加入什么，容器里原来有什么，观众看到什么」。
-2. **确认试剂 id**：在内容包或当前存档里找到准确的 `id`（不是显示名）。
+2. **确认试剂 id**：直接看界面——器材库试剂卡片、「＋试剂」编辑器、规则下拉都显示「名称（id）」，可点「复制 id」；不用去翻内容包。
 3. **写触发条件**：`operation`、`added`、`target`。
 4. **挑表现**：从表现库选 1–3 项，按顺序写；看不见变化就用 `noChange` + `text`。
 5. **保存、刷新、做操作**：看表现是否在这一步出现；不满意就改参数，重复。
 
 ---
 
-## 10. 示例一：甲加入含乙的液体
+## 10. 示例一：氨苄加入含 LB 的液体（假想，非真实反应）
 
 > 完整可运行文件见 `docs/rules/example-rules.json`（使用内容包真实试剂 id：`ampicillin`、`lb-broth`、`water`）。
 
 ```json
 {
-  "id": "demo-a-into-b",
-  "name": "示例：甲加入含乙的液体",
+  "id": "demo-amp-into-lb",
+  "name": "示例：氨苄加入含 LB 的液体（假想）",
   "enabled": true,
   "trigger": {
     "operation": "addLiquid",
-    "added": { "kind": "reagent", "reagentId": "reagent-a" },
-    "target": { "allOf": ["reagent-b"] }
+    "added": { "kind": "reagent", "reagentId": "ampicillin" },
+    "target": { "allOf": ["lb-broth"] }
   },
   "effects": [
     { "type": "colorChange", "color": "#d64545", "durationSec": 2 },
     { "type": "bubbles", "intensity": "medium", "durationSec": 5 },
-    { "type": "text", "text": "甲与乙接触，产生气体", "durationSec": 4 }
+    { "type": "text", "text": "示例规则：氨苄接触 LB（假想演示）", "durationSec": 4 }
   ]
 }
 ```
 
-观众看到：颜色 2 秒渐变到红色，同时冒泡 5 秒，画面出现一句话；时间线标注「示例：甲加入含乙的液体」。
+观众看到：颜色 2 秒渐变到红色，同时冒泡 5 秒，画面出现一句话；时间线标注「示例：氨苄加入含 LB 的液体（假想）」。这里的「恰好只有这一种」指加入物是纯氨苄；如果源里已经是混合液，应改用下面的 `mixture`。
 
 ---
 
-## 11. 示例二：转染（两步都看不到变化）
+## 11. 示例二：混合液加入（假想，两步都看不到变化）
 
-前提：质粒与 buffer 已经在同一个离心管里混好；另一个容器里有细胞。
+前提：一个容器里已有 PBS；另一个容器里已混好 LB 与氨苄。
 
 ```json
 {
   "formatVersion": 1,
-  "ruleSetVersion": "2026.11.26.1",
+  "ruleSetVersion": "2026.12.04.example.1",
   "rules": [
     {
-      "id": "transfection-1",
-      "name": "质粒复合物加入细胞",
+      "id": "demo-mixture-into-pbs",
+      "name": "LB+氨苄混合液加入 PBS（假想）",
       "enabled": true,
       "trigger": {
         "operation": "addLiquid",
-        "added": { "kind": "mixture", "allOf": ["plasmid", "buffer"] },
-        "target": { "allOf": ["cell"] }
+        "added": { "kind": "mixture", "allOf": ["lb-broth", "ampicillin"] },
+        "target": { "allOf": ["pbs"] }
       },
       "effects": [
         { "type": "noChange" },
-        { "type": "text", "text": "质粒复合物已加入细胞", "durationSec": 4 }
+        { "type": "text", "text": "假想：混合液已加入 PBS", "durationSec": 4 }
       ]
     },
     {
-      "id": "transfection-2",
-      "name": "加入转染试剂",
+      "id": "demo-water-into-amp-pbs",
+      "name": "向含氨苄的 PBS 加水（假想）",
       "enabled": true,
       "trigger": {
         "operation": "addLiquid",
-        "added": { "kind": "reagent", "reagentId": "transfection-reagent" },
-        "target": { "allOf": ["cell", "plasmid"] }
+        "added": { "kind": "reagent", "reagentId": "water" },
+        "target": { "allOf": ["pbs", "ampicillin"] }
       },
       "effects": [
         { "type": "noChange" },
-        { "type": "text", "text": "加入转染试剂，转染完成", "durationSec": 4 }
+        { "type": "text", "text": "假想：加水提示", "durationSec": 4 }
       ]
     }
   ]
 }
 ```
 
-- 第一步：加入的是「含质粒和 buffer 的混合物」，目标是细胞 → 第一条命中，画面不变，只出文字。
-- 第二步：加入转染试剂，目标里现在有细胞和质粒 → 第二条命中。
-- 顺序颠倒时第二条不触发，因为目标里还没有质粒。
+- 第一步：加入的是「至少含 LB 和氨苄的混合液」，操作前目标已有 PBS → 第一条命中，画面不变，只出文字。混合液里多出其他成分不影响命中。
+- 第二步：加入蒸馏水，操作前目标里已有 PBS 和氨苄 → 第二条命中。
+- 顺序颠倒时第二条不触发：操作前目标里还没有氨苄（本次加入的液体不算目标已有成分）。
 - 「短时间内再加入」软件不计时；需要提醒观众时，在两步之间加一条等待说明「5 分钟内加入」。
 
 ---
@@ -300,8 +317,9 @@
 | 现象 | 原因 | 怎么改 |
 |---|---|---|
 | 规则不触发 | 操作类型写错 | `addLiquid` 只对应加液；倾倒要用 `pour` |
-| 规则不触发 | 试剂 id 写成了显示名 | 用 `id`，例如 `lb-broth`，不是「LB 培养基」 |
-| 规则不触发 | 目标条件太严 | 先用 `allOf` 最小集合；确认容器里现在有什么 |
+| 规则不触发 | 试剂 id 写成了显示名 | 用 `id`，例如 `lb-broth`，不是「LB 培养基」；界面下拉显示「名称（id）」 |
+| 规则不触发 | 源是混合液，却用了「恰好只有这一种」 | 改用「至少含以下全部组分」（`kind: "mixture"`） |
+| 规则不触发 | 目标条件太严 | 先用 `allOf` 最小集合；确认**操作前**容器里有什么 |
 | 第二条不触发 | 前一条把成分消耗了 | 改用 `everAdded` |
 | 颜色不变 | 后面还有一条同类 `colorChange` | 检查规则顺序；后一条覆盖前一条 |
 | 画面没字 | 只写了 `noChange` | 再加一条 `text` |
@@ -319,7 +337,9 @@
 - [ ] 每条规则有唯一的 `id` 和可读的 `name`。
 - [ ] `operation` 在 7 种之内。
 - [ ] `addLiquid`/`pour` 有 `added`；其他操作没有 `added`。
-- [ ] 所有 `reagentId` 在内容包或当前存档里存在。
+- [ ] 加入物语义选对：纯试剂用「恰好只有这一种」，混合液用「至少含以下全部组分」。
+- [ ] 目标条件按**操作前**状态检查；本次加入的液体不算目标已有成分。
+- [ ] 所有 `reagentId` 在内容包或当前存档里存在（界面下拉可直接看到并复制 id）。
 - [ ] 每个 `effects` 至少一项；表现类型和参数合法。
 - [ ] 没有随机、没有时间驱动的意图。
 - [ ] 同一步多规则时，顺序和覆盖关系符合预期。

@@ -4,6 +4,7 @@ import type { ReagentDef } from '../domain/types'
 import { CATEGORY_LABELS, ITEMS } from '../data/items'
 import { labStore, useLabState } from '../engine/store'
 import { ReagentEditor } from './ReagentEditor'
+import { CopyIdButton } from './ReagentPicker'
 
 interface Props {
   onDragStartItem: (itemId: string) => void
@@ -269,7 +270,10 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
     if (item.visual === 'pipette' || item.visual === 'tipbox') return false
     const matchCategory = category === 'all' || item.category === category
     const q = query.trim().toLowerCase()
-    const matchQuery = !q || item.name.toLowerCase().includes(q) || item.shortName.toLowerCase().includes(q)
+    const matchQuery = !q
+      || item.name.toLowerCase().includes(q)
+      || item.shortName.toLowerCase().includes(q)
+      || item.id.toLowerCase().includes(q)
     return matchCategory && matchQuery
   }), [category, query, state])
 
@@ -373,6 +377,16 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
                 <div className="item-glyph"><ItemGlyph category={item.category} visual={item.visual} /></div>
                 <div className="item-info">
                   <div className="item-name">{item.shortName}</div>
+                  {item.category === 'reagent' && (
+                    <div
+                      className="item-id-row"
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      title="规则里引用的试剂 id"
+                    >
+                      <span className="item-id mono">id: {item.id}</span>
+                      <CopyIdButton id={item.id} />
+                    </div>
+                  )}
                   <div className="item-meta">
                     {item.capacity ? `${item.capacity} ${item.unit ?? ''}` : CATEGORY_LABELS[item.category]}
                     {item.source ? ` · ${item.source === 'custom' ? '自定义' : '内置'}` : ''}

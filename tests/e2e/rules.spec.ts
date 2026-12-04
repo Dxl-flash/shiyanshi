@@ -106,8 +106,18 @@ test('TC-V11-RULE 规则界面：打开、新建保存到本地、列表出现�
 
   await page.getByRole('button', { name: '＋ 新建规则' }).click()
   await page.getByLabel('名称').fill('界面规则测试')
-  await page.getByLabel('试剂 id').fill('lb-broth')
-  await page.getByLabel('目标须含').fill('pbs')
+
+  // 加入物：恰好只有这一种试剂（默认模式）→ 搜索 id 回车选择
+  const addedInput = page.getByLabel('加入的试剂，搜索')
+  await addedInput.fill('lb-broth')
+  await addedInput.press('Enter')
+
+  // 目标：操作前已含（全部）
+  const targetInput = page.getByLabel('操作前目标已含，搜索')
+  await targetInput.fill('pbs')
+  await targetInput.press('Enter')
+  await expect(page.getByRole('status')).toContainText('操作前已含 PBS 缓冲液（pbs）')
+
   await page.getByRole('button', { name: '保存' }).click()
 
   await expect(page.getByText('界面规则测试')).toBeVisible()
