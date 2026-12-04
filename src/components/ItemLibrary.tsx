@@ -13,7 +13,139 @@ interface Props {
 
 const CATEGORIES: (ItemCategory | 'all')[] = ['all', 'consumable', 'equipment', 'reagent']
 
-function ItemGlyph({ category }: { category: ItemCategory }) {
+/** 按物品外观（visual）绘制库图标；未知外观回落到类别图标。 */
+export function ItemGlyph({ category, visual }: { category: ItemCategory; visual?: string }) {
+  switch (visual) {
+    case 'dish':
+      // 培养皿：俯视双圆（盖 + 琼脂）
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <circle cx="16" cy="16" r="12" fill="#cfe6f2" opacity="0.4" stroke="#cfe6f2" strokeWidth="1.4" />
+          <circle cx="16" cy="16" r="7.5" fill="#b9c98a" opacity="0.75" />
+        </svg>
+      )
+    case 'tube':
+      // 离心管：螺盖 + 锥底管身
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="11.5" y="3" width="9" height="4" rx="1.5" fill="#7d94a4" />
+          <path d="M12 7h8v13l-4 8-4-8z" fill="#a9ccdd" opacity="0.5" stroke="#cfe6f2" strokeWidth="1.2" />
+          <path d="M13 17h6l-3 6z" fill="#b9c98a" opacity="0.8" />
+        </svg>
+      )
+    case 'flask':
+      // 三角摇瓶
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <path d="M12 5h8v9l6 13a2 2 0 0 1-2 3H8a2 2 0 0 1-2-3l6-13z" fill="#a9ccdd" opacity="0.35" stroke="#cfe6f2" strokeWidth="1.2" />
+          <path d="M8.5 23h15l2 4H6.5z" fill="#b9c98a" opacity="0.7" />
+        </svg>
+      )
+    case 'bottle':
+      // 试剂瓶（方肩瓶 + 液面）
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="11" y="4" width="10" height="4" rx="1.5" fill="#7d94a4" />
+          <rect x="8" y="8" width="16" height="20" rx="3" fill="#9fb8c8" opacity="0.4" />
+          <rect x="9" y="16" width="14" height="11" rx="2" fill="#d9c98a" opacity="0.75" />
+          <rect x="10" y="9" width="3" height="14" rx="1.5" fill="#fff" opacity="0.3" />
+        </svg>
+      )
+    case 'beaker':
+      // 烧杯：直筒杯 + 倒液嘴
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <path d="M8 5h16v19a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="#a9ccdd" opacity="0.4" stroke="#cfe6f2" strokeWidth="1.2" />
+          <path d="M24 7l4 3-4 2z" fill="#cfe6f2" opacity="0.8" />
+          <path d="M9 17h14v7a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4z" fill="#b9c98a" opacity="0.7" />
+        </svg>
+      )
+    case 'wellplate':
+      // 96 孔板：矩形板 + 孔阵
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="5" y="8" width="22" height="16" rx="2" fill="#a9ccdd" opacity="0.45" stroke="#cfe6f2" strokeWidth="1.2" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <circle key={i} cx={8 + (i % 4) * 5.5} cy={12 + Math.floor(i / 4) * 5} r="1.5" fill="#162730" opacity="0.75" />
+          ))}
+        </svg>
+      )
+    case 'shaker':
+      // 摇床：底座上的摇瓶 + 晃动弧
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="5" y="21" width="22" height="7" rx="2" fill="#667f91" />
+          <rect x="12" y="9" width="8" height="12" rx="2" fill="#a9ccdd" opacity="0.5" stroke="#cfe6f2" strokeWidth="1" />
+          <path d="M8 11q-2 3 0 6" fill="none" stroke="#7fe3c0" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M24 11q2 3 0 6" fill="none" stroke="#7fe3c0" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="9" cy="24.5" r="1.5" fill="#7fe3c0" />
+        </svg>
+      )
+    case 'centrifuge':
+      // 离心机：上盖 + 圆腔转子
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="10" y="5" width="12" height="7" rx="2" fill="#91a9b9" />
+          <rect x="5" y="12" width="22" height="15" rx="3" fill="#667f91" />
+          <circle cx="16" cy="19.5" r="5.5" fill="#162730" />
+          <circle cx="16" cy="19.5" r="5.5" fill="none" stroke="#7fe3c0" strokeWidth="1.4" />
+          <circle cx="16" cy="19.5" r="1.6" fill="#7fe3c0" />
+        </svg>
+      )
+    case 'incubator':
+      // 孵育箱：立柜 + 观察窗
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="7" y="4" width="18" height="25" rx="2" fill="#667f91" />
+          <rect x="10" y="7" width="12" height="11" rx="1.5" fill="#162730" opacity="0.85" />
+          <rect x="18.5" y="21" width="3" height="5" rx="1.5" fill="#91a9b9" />
+          <circle cx="12" cy="23.5" r="1.6" fill="#7fe3c0" />
+        </svg>
+      )
+    case 'hood':
+      // 超净工作台：台面 + 玻璃挡板
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="4" y="22" width="24" height="6" rx="1.5" fill="#667f91" />
+          <rect x="6" y="6" width="20" height="16" rx="1.5" fill="#91a9b9" opacity="0.55" stroke="#cfe6f2" strokeWidth="1" />
+          <rect x="9" y="9" width="14" height="10" rx="1" fill="#162730" opacity="0.6" />
+        </svg>
+      )
+    case 'microscope':
+      // 显微镜：底座 + 载物台 + 镜筒与镜臂
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="7" y="24" width="18" height="4" rx="1.5" fill="#667f91" />
+          <rect x="10" y="18" width="12" height="3" rx="1" fill="#91a9b9" />
+          <rect x="13" y="4" width="6" height="11" rx="2" fill="#91a9b9" />
+          <path d="M19 7h3a4 4 0 0 1 4 4v6" fill="none" stroke="#667f91" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      )
+    case 'pipette':
+      // 移液管：按帽 + 管身液柱 + 尖端
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="13.5" y="3" width="5" height="5" rx="2.5" fill="#7d94a4" />
+          <rect x="14" y="8" width="4" height="13" fill="#a9ccdd" opacity="0.6" stroke="#cfe6f2" strokeWidth="1" />
+          <rect x="14" y="14" width="4" height="5" fill="#b9c98a" opacity="0.75" />
+          <path d="M14.8 21h2.4l-1.2 8z" fill="#cfe6f2" />
+        </svg>
+      )
+    case 'tipbox':
+      // 枪头盒：盒盖 + 孔阵
+      return (
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="5" y="13" width="22" height="13" rx="2" fill="#667f91" />
+          <rect x="5" y="8" width="22" height="5" rx="1.5" fill="#91a9b9" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <circle key={i} cx={8.5 + (i % 4) * 5} cy={16.5 + Math.floor(i / 4) * 4} r="1.4" fill="#162730" opacity="0.8" />
+          ))}
+        </svg>
+      )
+    default:
+      break
+  }
+  // 未知外观：回落类别图标
   if (category === 'reagent') {
     return (
       <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
@@ -238,7 +370,7 @@ export function ItemLibrary({ onDragStartItem, onDragEndItem, onQuickAdd }: Prop
                 }}
                 title={item.desc}
               >
-                <div className="item-glyph"><ItemGlyph category={item.category} /></div>
+                <div className="item-glyph"><ItemGlyph category={item.category} visual={item.visual} /></div>
                 <div className="item-info">
                   <div className="item-name">{item.shortName}</div>
                   <div className="item-meta">
