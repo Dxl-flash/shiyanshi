@@ -13,6 +13,8 @@ export interface SceneOverlay {
   hoverSlot?: { deviceUid: string; slotId: string } | null
   hoverDock?: DockKey | null
   pour?: { sourceUid: string; targetUid: string } | null
+  /** 已选中的倾倒源（尚未按住目标）：画布上给出「拿起」高亮反馈。 */
+  pourSource?: string | null
   index?: ContentPackIndex
 }
 
@@ -389,7 +391,11 @@ export function renderLab(
       : instanceBounds(state, index, instance)
     const selected = selectedUid === instance.uid
     const hovered = hoverUid === instance.uid
-    if (selected || hovered) drawSelection(ctx, bounds.x, bounds.y, bounds.w, bounds.h, selected, hovered)
+    // 倾倒源复用选中框画「拿起」反馈（流程 B：选源后要有可见响应）
+    const pourSource = args.pourSource === instance.uid
+    if (selected || hovered || pourSource) {
+      drawSelection(ctx, bounds.x, bounds.y, bounds.w, bounds.h, selected || pourSource, hovered)
+    }
   }
   if (args.pour) drawPourHint(ctx, state, args.pour, index)
 

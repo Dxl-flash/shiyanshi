@@ -14,6 +14,7 @@ import { dockLayout, type DockKey } from './canvas/dock'
 import { colorChangeState, textState } from './canvas/effects'
 import { ITEM_MAP } from './data/items'
 import { mixHexColors } from './domain/color'
+import { formatVolume } from './domain/units'
 import type { ItemInstance } from './types'
 import {
   activePipette,
@@ -325,7 +326,12 @@ export default function App() {
   }
 
   const onPour = (sourceUid: string, targetUid: string, volumeUl: number) => {
-    apply(labStore.pour(sourceUid, targetUid, volumeUl))
+    const result = apply(labStore.pour(sourceUid, targetUid, volumeUl))
+    // 成功反馈：store 的 feedback 只带拒绝/警告，倾倒完成本身也要有提示
+    if (result.ok) {
+      const head = `倾倒 ${formatVolume(result.transferredUl ?? volumeUl)}`
+      notice(result.message ? `${head}；${result.message}` : head)
+    }
   }
 
   const requestSeal = (uid: string) => {

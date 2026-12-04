@@ -409,6 +409,8 @@ test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) 
   await page.waitForTimeout(1200)
   await page.mouse.up()
 
+  // 成功反馈：toast 报出实际倾倒体积
+  await expect(page.locator('.toast')).toContainText(/倾倒 \d/)
   const list = await instances(page)
   const a = list.find((item) => item.uid === first.uid)!
   const b = list.find((item) => item.uid === second.uid)!
@@ -417,6 +419,66 @@ test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) 
   expect(a.volumeUl + b.volumeUl).toBe(20_000)
   const all = await actions(page)
   expect(all.filter((action) => action.type === 'POUR')).toHaveLength(1)
+})
+
+test('倾倒：快速单击目标有提示、源保留、无 POUR；按住后可正常倒', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+  await place(page, 'flask-250', 380, 200)
+
+  const box = await canvasBox(page)
+  const first = (await instances(page))[0]
+  await page.mouse.click(box.x + first.x + 37, box.y + first.y + 48)
+  await page.getByLabel('体积').fill('20')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  await page.locator('.toolrail-list').getByRole('button', { name: '倾倒' }).click()
+  const second = (await instances(page))[1]
+  await clickUid(page, first.uid, 'flask-250')
+
+  // 快速单击目标（down/up 几乎同时）：必须有提示、不提交、源保留。
+  await page.mouse.move(box.x + second.x + 37, box.y + second.y + 48)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.locator('.toast')).toContainText('按住目标容器不放才能倾倒')
+  expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(0)
+  await expect(page.locator('.floating-hint')).toContainText('正在倾倒')
+
+  // 源还在：按住 ≥100ms 松手即可倒出。
+  await page.mouse.down()
+  await page.waitForTimeout(300)
+  await page.mouse.up()
+  await expect(page.locator('.toast')).toContainText(/倾倒 \d/)
+  expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(1)
+
+  const list = await instances(page)
+  const b = list.find((item) => item.uid === second.uid)!
+  expect(b.volumeUl).toBeGreaterThan(0)
+})
+
+test('倾倒：点空白给出提示', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 150, 200)
+
+  const box = await canvasBox(page)
+  const first = (await instances(page))[0]
+  // 选源要求源里有液体，先经面板加 10 mL。
+  await page.mouse.click(box.x + first.x + 37, box.y + first.y + 48)
+  await page.getByLabel('体积').fill('10')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  // 画布中部空白（避开右上弃去区与底部取用点）
+  const blank = { x: box.x + 600, y: box.y + 300 }
+
+  await page.locator('.toolrail-list').getByRole('button', { name: '倾倒' }).click()
+  // 未选源点空白
+  await page.mouse.click(blank.x, blank.y)
+  await expect(page.locator('.toast')).toContainText('请先点击源容器')
+
+  await clickUid(page, first.uid, 'flask-250')
+  // 已选源点空白
+  await page.mouse.click(blank.x, blank.y)
+  await expect(page.locator('.toast')).toContainText('请点击容器')
 })
 
 test('连续排液与 Esc 取消：放不下的留在工具里，取消不改变源', async ({ page }) => {
