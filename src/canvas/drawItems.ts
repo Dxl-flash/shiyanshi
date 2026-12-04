@@ -1,5 +1,7 @@
 import type { ItemInstance } from '../types'
 import { ITEM_MAP } from '../data/items'
+import { currentIndex } from '../data/currentIndex'
+import { resolveLegacyItemId } from '../domain/contentPack'
 import { mixHexColors } from '../domain/color'
 import { applyShadow, clearShadow, fillRatio, glassGradient, liquidColor, liquidGradient, roundedRect, shade, type DrawLayer } from './palette'
 import { flaskDims, innerDiameterMm, itemSizePx, liquidHeightPx, SCALE, SHAKER_SCALE } from './geometry'
@@ -631,6 +633,17 @@ function drawBeaker({ ctx, instance, x, y, lift = false, onLayer }: DrawArgs) {
   return { w, h }
 }
 
+/** 瓶颈宽（px）：优先读内容包 outer.neckDiameterMm；缺失/0 时按 0.32×base 推算。 */
+function bottleNeckPx(itemId: string, w: number): number {
+  const index = currentIndex()
+  const outer = index.containers.get(resolveLegacyItemId(index, itemId))?.geometry.outer
+  const neckMm = outer?.neckDiameterMm ?? 0
+  if (neckMm > 0) return neckMm * SCALE
+  const baseMm = outer?.baseDiameterMm ?? 0
+  if (baseMm > 0) return baseMm * 0.32 * SCALE
+  return w * 0.32
+}
+
 /** DURAN GL45 库存瓶：按瓶装量取真实尺寸（100/250/500/1000 mL）。 */
 function drawBottle(args: DrawArgs) {
   const { ctx, instance, x, y, lift = false, onLayer } = args
@@ -638,14 +651,24 @@ function drawBottle(args: DrawArgs) {
   const def = ITEM_MAP[instance.itemId]
   if (!def) return drawUnknown(args)
   const color = def.color
+  const cx = x + w / 2
   const capW = Math.min(28, w * 0.42)
   const capH = Math.max(10, h * 0.11)
-  const shoulderY = y + capH + h * 0.07
   const inset = Math.max(4, w * 0.1)
+  const bodyW = w - inset * 2
+  // 口沿固定在盖底：两态瓶形一致，盖盖时盖坐在颈上而非悬空（US-63）
+  const rimY = y + 2 + capH
+  const neckH = Math.max(8, h * 0.09)
+  const shoulderY = rimY + neckH
+  const bodyH = y + h - 3 - shoulderY
+  const bodyR = Math.max(1, Math.min(w * 0.16, bodyW / 2, bodyH / 2))
+  // 颈宽受瓶肩平顶段约束，保证颈与瓶身轮廓连续（不越过圆角）
+  const halfNeck = Math.max(3, Math.min(bottleNeckPx(instance.itemId, w), bodyW - bodyR * 2)) / 2
+  const topRy = halfNeck * 0.6
   ctx.save()
   applyShadow(ctx, lift ? 1 : 0)
   // 瓶身（含肩部圆角）
-  roundedRect(ctx, x + inset, shoulderY, w - inset * 2, y + h - shoulderY - 3, w * 0.16)
+  roundedRect(ctx, x + inset, shoulderY, bodyW, bodyH, bodyR)
   ctx.fillStyle = shade(color, -46); ctx.fill()
   clearShadow(ctx)
   ctx.save()
@@ -656,22 +679,60 @@ function drawBottle(args: DrawArgs) {
   onLayer?.('highlight')
   ctx.fillStyle = glassGradient(ctx, x, w); ctx.fillRect(x, y, w, h)
   ctx.restore()
-  ctx.strokeStyle = 'rgba(45, 70, 90, 0.4)'; ctx.lineWidth = 1.3
-  roundedRect(ctx, x + inset, shoulderY, w - inset * 2, y + h - shoulderY - 3, w * 0.16)
+  // 瓶颈：玻璃填充连接瓶口与瓶身（底边压入瓶身 1px 消缝）
+  const neckBottom = shoulderY + 1
+  ctx.fillStyle = 'rgba(180, 215, 235, 0.16)'
+  ctx.fillRect(cx - halfNeck, rimY, halfNeck * 2, neckBottom - rimY)
+  ctx.save()
+  ctx.beginPath(); ctx.rect(cx - halfNeck, rimY, halfNeck * 2, neckBottom - rimY); ctx.clip()
+  ctx.fillStyle = glassGradient(ctx, cx - halfNeck, halfNeck * 2)
+  ctx.fillRect(cx - halfNeck, rimY, halfNeck * 2, neckBottom - rimY)
+  ctx.restore()
+  // 颈 + 瓶身整体轮廓（visual-style 玻璃基准：0.45 / 1.5px）
+  ctx.strokeStyle = 'rgba(45, 70, 90, 0.45)'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(cx - halfNeck, rimY)
+  ctx.lineTo(cx - halfNeck, shoulderY)
+  ctx.lineTo(x + inset + bodyR, shoulderY)
+  ctx.quadraticCurveTo(x + inset, shoulderY, x + inset, shoulderY + bodyR)
+  ctx.lineTo(x + inset, y + h - 3 - bodyR)
+  ctx.quadraticCurveTo(x + inset, y + h - 3, x + inset + bodyR, y + h - 3)
+  ctx.lineTo(x + w - inset - bodyR, y + h - 3)
+  ctx.quadraticCurveTo(x + w - inset, y + h - 3, x + w - inset, y + h - 3 - bodyR)
+  ctx.lineTo(x + w - inset, shoulderY + bodyR)
+  ctx.quadraticCurveTo(x + w - inset, shoulderY, x + w - inset - bodyR, shoulderY)
+  ctx.lineTo(cx + halfNeck, shoulderY)
+  ctx.lineTo(cx + halfNeck, rimY)
+  if (instance.capped) ctx.lineTo(cx - halfNeck, rimY) // 盖盖：颈口闭合
   ctx.stroke()
-  // GL45 螺旋盖：开盖时改为敞口（US-63）
+  // GL45 螺旋盖 / 敞口（US-63）
   if (instance.capped) {
     ctx.fillStyle = '#6d8291'
-    roundedRect(ctx, x + w / 2 - capW / 2, y + 2, capW, capH, 3); ctx.fill()
+    roundedRect(ctx, cx - capW / 2, y + 2, capW, capH, 3); ctx.fill()
     ctx.strokeStyle = 'rgba(45, 70, 90, 0.45)'; ctx.lineWidth = 1
-    roundedRect(ctx, x + w / 2 - capW / 2, y + 2, capW, capH, 3); ctx.stroke()
+    roundedRect(ctx, cx - capW / 2, y + 2, capW, capH, 3); ctx.stroke()
   } else {
+    // 瓶口双线：内壁 + 外沿，内腔深色（visual-style 玻璃材质）
+    const wall = Math.max(1.5, halfNeck * 0.18)
+    const innerRx = Math.max(1, halfNeck - wall)
+    const innerRy = Math.max(0.8, topRy - wall * 0.6)
     ctx.fillStyle = 'rgba(30, 45, 58, 0.55)'
     ctx.beginPath()
-    ctx.ellipse(x + w / 2, y + 6, capW * 0.38, capH * 0.28, 0, 0, Math.PI * 2)
+    ctx.ellipse(cx, rimY, innerRx, innerRy, 0, 0, Math.PI * 2)
     ctx.fill()
-    ctx.strokeStyle = 'rgba(45, 70, 90, 0.4)'; ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(45, 70, 90, 0.45)'; ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.ellipse(cx, rimY, innerRx, innerRy, 0, 0, Math.PI * 2)
     ctx.stroke()
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.ellipse(cx, rimY, halfNeck, topRy, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255,255,255,0.2)'
+    ctx.beginPath()
+    ctx.ellipse(cx, rimY - 1, halfNeck * 0.7, topRy * 0.55, 0, Math.PI, Math.PI * 2)
+    ctx.fill()
   }
   // 标签
   const labelH = Math.max(18, h * 0.2)
