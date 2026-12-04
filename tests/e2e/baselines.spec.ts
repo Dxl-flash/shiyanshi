@@ -40,25 +40,26 @@ test('V-01 空 250 mL 摇瓶', async ({ page }) => {
   await shot(page, 'v01-empty-250')
 })
 
-test('V-02 250 mL 摇瓶装 125 mL 浅黄液体', async ({ page }) => {
+test('V-02 250 mL 摇瓶装 62.5 mL（25% 上限）浅黄液体', async ({ page }) => {
   await ready(page)
   const uid = await callLab<string>(page, 'place', 'flask-250', 450, 260)
-  await callLab(page, 'addLiquid', uid, 'lb-broth', 125)
+  // v1.16（D-85）：摇瓶硬装液上限 = 容量 × 25%，250 mL 瓶最多 62.5 mL。
+  await callLab(page, 'addLiquid', uid, 'lb-broth', 62.5)
   await shot(page, 'v02-half-250')
 })
 
 test('V-03 黄色 + 蓝色 1:1 混合', async ({ page }) => {
   await ready(page)
   const uid = await callLab<string>(page, 'place', 'flask-250', 450, 260)
-  await callLab(page, 'addLiquid', uid, 'lb-broth', 60) // 淡黄
-  await callLab(page, 'addLiquid', uid, 'pbs', 60) // 淡蓝 → OKLab 混合偏绿
+  await callLab(page, 'addLiquid', uid, 'lb-broth', 31.25) // 淡黄
+  await callLab(page, 'addLiquid', uid, 'pbs', 31.25) // 淡蓝 → OKLab 混合偏绿（合计 25% 上限）
   await shot(page, 'v03-mix-green')
 })
 
 test('V-04 250 mL 摇瓶盖透气膜', async ({ page }) => {
   await ready(page)
   const uid = await callLab<string>(page, 'place', 'flask-250', 450, 260)
-  await callLab(page, 'addLiquid', uid, 'lb-broth', 100)
+  await callLab(page, 'addLiquid', uid, 'lb-broth', 62.5)
   await callLab(page, 'toggleSeal', uid, 'vent-membrane')
   await shot(page, 'v04-vent-cap')
 })
@@ -66,7 +67,7 @@ test('V-04 250 mL 摇瓶盖透气膜', async ({ page }) => {
 test('V-05 贴标签「实验组 1」', async ({ page }) => {
   await ready(page)
   const uid = await callLab<string>(page, 'place', 'flask-250', 450, 260)
-  await callLab(page, 'addLiquid', uid, 'lb-broth', 100)
+  await callLab(page, 'addLiquid', uid, 'lb-broth', 62.5)
   await callLab(page, 'label', uid, '实验组 1')
   await shot(page, 'v05-label')
 })
@@ -112,7 +113,7 @@ test('V-07 用过的枪头（排空后：无液体色 + 使用中标记）', asy
 test('V-08 无色液体在浅色台面', async ({ page }) => {
   await ready(page)
   const uid = await callLab<string>(page, 'place', 'flask-250', 450, 260)
-  await callLab(page, 'addLiquid', uid, 'water', 125)
+  await callLab(page, 'addLiquid', uid, 'water', 62.5)
   await shot(page, 'v08-colorless')
 })
 

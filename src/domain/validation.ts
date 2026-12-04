@@ -14,7 +14,7 @@ import {
   isEquipment,
 } from './state'
 import { deriveOneTimeUsage, isFilterUsed, isToolUsed } from './oneTime'
-import { approxEqual, isValidVolume } from './units'
+import { approxEqual, formatVolume, isValidVolume } from './units'
 
 /**
  * 命令层唯一校验入口（BR-11）。
@@ -47,8 +47,25 @@ function sealed(instance: InstanceState): boolean {
   return instance.sealState === 'closed'
 }
 
+/**
+ * 摇瓶（visual=flask）硬装液上限 = 标称容量 × 25%（BR-24、D-85）。
+ * 取整方向：向下取整到 1 μL，保证任何情况下都不超过精确的 25%。
+ */
+export const FLASK_MAX_FILL_RATIO = 0.25
+
+export function fillLimitUl(def: ContainerDef): number {
+  if (def.visual !== 'flask') return def.capacityUl
+  return Math.floor(def.capacityUl * FLASK_MAX_FILL_RATIO)
+}
+
+/** 目标到达装载上限时的统一提示（摇瓶说明 25% 规则，其他容器仍说已满）。 */
+export function fillLimitMessage(def: ContainerDef): string {
+  if (def.visual !== 'flask') return '目标容器已满'
+  return `摇瓶最多装 25%（${formatVolume(fillLimitUl(def))}）`
+}
+
 function availableCapacity(def: ContainerDef, instance: InstanceState): number {
-  return Math.max(0, def.capacityUl - instance.volumeUl)
+  return Math.max(0, fillLimitUl(def) - instance.volumeUl)
 }
 
 function checkToolAndFilter(
@@ -176,10 +193,25 @@ export function validateCommand(
 
       const targetDef = containerDefOf(index, target)!
       const remainingCapacity = availableCapacity(targetDef, target!)
-      if (remainingCapacity <= 1e-9) return reject('BR-02', '目标容器已满')
+      if (remainingCapacity <= 1e-9) {
+        return targetDef.visual === 'flask'
+          ? reject('BR-24', fillLimitMessage(targetDef))
+          : reject('BR-02', '目标容器已满')
+      }
 
       if (requested <= remainingCapacity + 1e-9) {
         return { rejection: null, warnings, transferredUl: requested, remainingUl: 0, overflowUl: 0 }
+      }
+
+      // 摇瓶 25% 是硬上限，优先于「超容量策略」：只加入可容纳部分并提示（BR-24、D-85）。
+      if (targetDef.visual === 'flask') {
+        return {
+          rejection: null,
+          warnings: [...warnings, `${fillLimitMessage(targetDef)}，只加入可容纳的部分`],
+          transferredUl: remainingCapacity,
+          remainingUl: requested - remainingCapacity,
+          overflowUl: 0,
+        }
       }
 
       if (state.config.overflowPolicy === 'block') {
@@ -226,9 +258,23 @@ export function validateCommand(
       if (!isStockSource && requested < command.volumeUl - 1e-9) warnings.push('源液不足，按实际剩余量倾倒')
       const targetDef = targetDef0!
       const remainingCapacity = availableCapacity(targetDef, target!)
-      if (remainingCapacity <= 1e-9) return reject('BR-02', '目标容器已满')
+      if (remainingCapacity <= 1e-9) {
+        return targetDef.visual === 'flask'
+          ? reject('BR-24', fillLimitMessage(targetDef))
+          : reject('BR-02', '目标容器已满')
+      }
       if (requested <= remainingCapacity + 1e-9) {
         return { rejection: null, warnings, transferredUl: requested, remainingUl: 0, overflowUl: 0 }
+      }
+      // 摇瓶 25% 是硬上限，优先于「超容量策略」：只倒入可容纳部分并提示（BR-24、D-85）。
+      if (targetDef.visual === 'flask') {
+        return {
+          rejection: null,
+          warnings: [...warnings, `${fillLimitMessage(targetDef)}，只倒入可容纳的部分`],
+          transferredUl: remainingCapacity,
+          remainingUl: requested - remainingCapacity,
+          overflowUl: 0,
+        }
       }
       if (state.config.overflowPolicy === 'block') return reject('BR-02', '目标容量不足')
       if (state.config.overflowPolicy === 'partial') {

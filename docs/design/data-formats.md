@@ -389,7 +389,7 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | `CLOSE` | 容器 | `sealId` | 沿用上次类型；默认 `screw-cap` |
 | `LABEL` | 容器 | `text`；`color` 可选（`#RRGGBB`） | 贴标签或改标签；`text` 为空字符串表示清除标签（D-72） |
 | `ADD_LIQUID` | 目标容器；排入弃去区时省略 | `sourceKind`, `volumeUl`, `toolId`, `freshTool`；`sourceUid` 与 `reagentId` 按来源填写；可选 `filterId`, `freshFilter`, `toWaste` | `sourceKind=stock` 时 `reagentId` 必填、`sourceUid` 可省略（省略表示虚拟库存，不要求台面有瓶）；`sourceKind=container` 时 `sourceUid` 必填。`toWaste: true` 表示排入弃去区。`toolId="legacy-panel"` 是第 2 步旧面板的兼容标识，不是内容包工具，不参与一次性状态（D-65） |
-| `POUR` | 目标容器 | `sourceUid`, `volumeUl` | 弹框确认时提交的输入体积（5.4 流程 B，D-35 修订） |
+| `POUR` | 目标容器 | `sourceUid`, `volumeUl` | 弹框确认时提交的体积（5.4 流程 B，D-35 修订）；目标为摇瓶时写入 25% 硬上限钳制后的实际体积（BR-24、D-85） |
 | `LOAD_DEVICE` | 设备 | `containerUid`, `slotId` | 装入槽位 |
 | `UNLOAD_DEVICE` | 设备 | `containerUid`, `slotId` | 取出 |
 | `SET_PARAM` | 设备 | `key`, `value` | 松手提交一条（BR-06） |

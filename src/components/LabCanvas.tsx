@@ -6,8 +6,12 @@ import { hitTest, renderLab, wasteRect } from '../canvas/render'
 import { dockHit, type DockKey } from '../canvas/dock'
 import { equipmentBox, nearestSlot } from '../domain/layout'
 import { recordingFlag } from '../recorder/recordingFlag'
-import { currentHeld, finishPour, type Session } from '../interaction/toolSession'
+import { currentHeld, finishPour, selectTool, type Session } from '../interaction/toolSession'
 import { formatVolume, parseMlInput } from '../domain/units'
+import { fillLimitMessage, fillLimitUl } from '../domain/validation'
+
+/** 确认倾倒后的连线/液流视觉持续时长（BR-19、D-85）。 */
+const POUR_TRACE_MS = 2000
 
 interface Props {
   state: LabState
@@ -63,6 +67,10 @@ export function LabCanvas({
   const [hoverDock, setHoverDock] = useState<DockKey | null>(null)
   const [pourDialog, setPourDialog] = useState<PourDialog | null>(null)
   const [pourError, setPourError] = useState('')
+  // 确认倾倒后的短暂连线（源→目标），只影响画面，不阻塞其它操作。
+  const [pourTrace, setPourTrace] = useState<{ sourceUid: string; targetUid: string } | null>(null)
+  const pourTraceRef = useRef<{ sourceUid: string; targetUid: string; start: number } | null>(null)
+  const pourTraceTimer = useRef<number | null>(null)
   // 拖动预览与槽位高亮是纯画布视图（不进 JSX）：用 ref 每帧喂给渲染循环，
   // mousemove 时不触发 React 重渲染（重渲染本身也会加剧拖动卡顿）。
   const movePreviewRef = useRef<{ uid: string; x: number; y: number } | null>(null)
@@ -130,7 +138,8 @@ export function LabCanvas({
     setPourDialog(null)
     setPourError('')
     if (sessionRef.current.pourSourceUid) {
-      onSession(finishPour(sessionRef.current).session)
+      // 弹框打开时已切回选择；这里再显式保证取消/确认后都不会残留倾倒工具态。
+      onSession(selectTool(finishPour(sessionRef.current).session, 'select'))
     }
     if (notice) onNotice('已取消倾倒')
   }
@@ -144,8 +153,8 @@ export function LabCanvas({
       onNotice('只能倾倒进容器')
       return
     }
-    const targetContainer = indexRef.current.containers.get(target.defId)
-    if (targetContainer?.stock) {
+    const targetContainer = indexRef.current.containers.get(target.defId)!
+    if (targetContainer.stock) {
       onNotice('不能倒入库存瓶')
       return
     }
@@ -158,9 +167,9 @@ export function LabCanvas({
       onNotice('源容器没有液体')
       return
     }
-    const remaining = Math.max(0, (targetContainer?.capacityUl ?? 0) - target.volumeUl)
+    const remaining = Math.max(0, fillLimitUl(targetContainer) - target.volumeUl)
     if (remaining <= 0) {
-      onNotice('目标容器已满')
+      onNotice(fillLimitMessage(targetContainer))
       return
     }
     const maxUl = Math.min(sourceAvailable, remaining)
@@ -171,7 +180,25 @@ export function LabCanvas({
       maxUl,
       draftMl: String(Math.round((maxUl / 1000) * 100) / 100),
     })
+    // 弹框打开即回「选择」：倾倒光标/拿起高亮消失，确认或取消后保持选择（用户要求 1）。
+    onSession(selectTool(sessionRef.current, 'select'))
   }
+
+  /** 确认倾倒后画 2 秒源→目标连线；数据已在 onPour 中立即结算。 */
+  const startPourTrace = (sourceUid: string, targetUid: string) => {
+    if (pourTraceTimer.current !== null) window.clearTimeout(pourTraceTimer.current)
+    pourTraceRef.current = { sourceUid, targetUid, start: performance.now() }
+    setPourTrace({ sourceUid, targetUid })
+    pourTraceTimer.current = window.setTimeout(() => {
+      pourTraceRef.current = null
+      setPourTrace(null)
+      pourTraceTimer.current = null
+    }, POUR_TRACE_MS)
+  }
+
+  useEffect(() => () => {
+    if (pourTraceTimer.current !== null) window.clearTimeout(pourTraceTimer.current)
+  }, [])
 
   const confirmPour = () => {
     const dialog = pourDialogRef.current
@@ -189,7 +216,8 @@ export function LabCanvas({
     if (ok) {
       setPourDialog(null)
       setPourError('')
-      onSession(finishPour(sessionRef.current).session)
+      onSession(selectTool(finishPour(sessionRef.current).session, 'select'))
+      startPourTrace(dialog.sourceUid, dialog.targetUid)
     } else {
       // 领域拒绝：保留弹框，错误经 toast + 弹框内提示
       setPourError('倾倒被拒绝，请调整体积或检查开盖状态')
@@ -231,6 +259,16 @@ export function LabCanvas({
         // 高频变化的值全部经 ref 读取：effect 依赖只剩挂载条件，拖动时不再重跑。
         const dialog = pourDialogRef.current
         const currentSession = sessionRef.current
+        // 确认倾倒后的短时连线：按已过时间淡出；定时器到点清状态（不逐帧 setState）。
+        const trace = pourTraceRef.current
+        const traceOverlay = trace
+          ? {
+              sourceUid: trace.sourceUid,
+              targetUid: trace.targetUid,
+              alpha: Math.max(0, 1 - (ts - trace.start) / POUR_TRACE_MS),
+              flow: true,
+            }
+          : null
         renderLab({
           ctx,
           state: stateRef.current,
@@ -244,8 +282,8 @@ export function LabCanvas({
           index: indexRef.current,
           hoverSlot: hoverSlotRef.current,
           hoverDock: hoverDockRef.current,
-          // 弹框打开：源→目标连线预览（模型之间互动）
-          pour: dialog ? { sourceUid: dialog.sourceUid, targetUid: dialog.targetUid } : null,
+          // 弹框打开：源→目标连线预览；确认后改为 2 秒淡出的液流连线（用户要求 2）
+          pour: dialog ? { sourceUid: dialog.sourceUid, targetUid: dialog.targetUid } : traceOverlay,
           // 已选源（含弹框打开时）：源容器「拿起」青蓝高亮
           pourSource: currentSession.tool === 'pour' ? currentSession.pourSourceUid : null,
         })
@@ -544,7 +582,11 @@ export function LabCanvas({
     : 80
 
   return (
-    <div className="canvas-wrap" ref={wrapRef}>
+    <div
+      className="canvas-wrap"
+      ref={wrapRef}
+      data-pour-trace={pourTrace ? `${pourTrace.sourceUid}>${pourTrace.targetUid}` : undefined}
+    >
       <canvas
         ref={canvasRef}
         onMouseDown={onMouseDown}

@@ -135,6 +135,18 @@ describe('倾倒交互（点源 → 点目标 → 弹框输体积）', () => {
     expect(input.value).toBe('10')
   })
 
+  it('点目标弹框出现时切回「选择」：倾倒光标与拿起高亮消失', () => {
+    const { canvas, onSession } = mount(true)
+
+    fireEvent.mouseDown(canvas, DST)
+
+    const last = onSession.mock.calls.at(-1)?.[0] as Session
+    expect(last.tool).toBe('select')
+    expect(last.pourSourceUid).toBeNull()
+    // 弹框仍在，供输入体积
+    expect(document.querySelector('.pour-dialog')).toBeTruthy()
+  })
+
   it('确认：按输入体积提交并清源', () => {
     const { canvas, onPour, onSession } = mount(true)
 
@@ -146,7 +158,11 @@ describe('倾倒交互（点源 → 点目标 → 弹框输体积）', () => {
     expect(onPour).toHaveBeenCalledWith('src', 'dst', 5_000)
     expect(document.querySelector('.pour-dialog')).toBeNull()
     const last = onSession.mock.calls.at(-1)?.[0] as Session
+    expect(last.tool).toBe('select')
     expect(last.pourSourceUid).toBeNull()
+    // 确认后有短暂源→目标连线（约 2 秒后由定时器清除，e2e 覆盖消失时刻）
+    const wrap = document.querySelector('.canvas-wrap')!
+    expect(wrap.getAttribute('data-pour-trace')).toBe('src>dst')
   })
 
   it('超量输入：不提交，弹框显示错误', () => {
@@ -173,6 +189,7 @@ describe('倾倒交互（点源 → 点目标 → 弹框输体积）', () => {
     expect(onNotice).toHaveBeenCalledWith('已取消倾倒')
     expect(document.querySelector('.pour-dialog')).toBeNull()
     const last = onSession.mock.calls.at(-1)?.[0] as Session
+    expect(last.tool).toBe('select')
     expect(last.pourSourceUid).toBeNull()
   })
 
@@ -185,6 +202,7 @@ describe('倾倒交互（点源 → 点目标 → 弹框输体积）', () => {
     expect(onPour).not.toHaveBeenCalled()
     expect(onNotice).toHaveBeenCalledWith('已取消倾倒')
     const last = onSession.mock.calls.at(-1)?.[0] as Session
+    expect(last.tool).toBe('select')
     expect(last.pourSourceUid).toBeNull()
   })
 

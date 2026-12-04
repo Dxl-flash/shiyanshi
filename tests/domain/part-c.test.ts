@@ -104,7 +104,7 @@ describe('Part C 特征测试（第 2 步修正后的行为）', () => {
 
   it('TC-CHAR-005 同一试剂合并；超容量默认只转可容纳部分', () => {
     let state = empty()
-    const { state: afterPlace, uid } = place(state, 'flask-250')
+    const { state: afterPlace, uid } = place(state, 'beaker-250')
     state = addStock(afterPlace, uid, 'lb-broth', 10_000)
     state = addStock(state, uid, 'lb-broth', 10_000)
     const merged = state.instances.find((item) => item.uid === uid)!

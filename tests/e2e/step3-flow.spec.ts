@@ -410,6 +410,9 @@ test('倾倒：点源→点目标→弹框输体积→确认，目标增加、�
   const dialog = page.locator('.pour-dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('倾倒体积')).toHaveValue('20')
+  // 弹框出现即回「选择」：倾倒光标与「已拿起源」浮动提示消失
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
 
   // 输入 10 mL 并确认
   await dialog.getByLabel('倾倒体积').fill('10')
@@ -417,6 +420,11 @@ test('倾倒：点源→点目标→弹框输体积→确认，目标增加、�
 
   await expect(page.locator('.toast')).toContainText(/倾倒 \d/)
   await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  // 确认后约 2 秒的源→目标连线，随后消失
+  const wrap = page.locator('.canvas-wrap')
+  await expect(wrap).toHaveAttribute('data-pour-trace', `${first.uid}>${second.uid}`)
+  await expect(wrap).not.toHaveAttribute('data-pour-trace', /.+/, { timeout: 4_000 })
   const list = await instances(page)
   const a = list.find((item) => item.uid === first.uid)!
   const b = list.find((item) => item.uid === second.uid)!
@@ -445,15 +453,18 @@ test('倾倒：弹框 Esc 取消清源；无长按慢倒', async ({ page }) => {
   await page.mouse.click(box.x + second.x + 37, box.y + second.y + 48)
   await expect(page.locator('.pour-dialog')).toBeVisible()
   expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(0)
-  await expect(page.locator('.floating-hint')).toContainText('已拿起源')
+  // 弹框打开即回「选择」：不再显示倾倒光标/拿起源提示
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
 
-  // Esc：取消、清源、提示
+  // Esc：取消、清源、提示，仍是选择工具
   await page.keyboard.press('Escape')
   await expect(page.locator('.toast')).toContainText('已取消倾倒')
   await expect(page.locator('.pour-dialog')).toHaveCount(0)
   expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(0)
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
 
-  // Esc 后 App 全局回「选择」：重新切倾倒再点源
+  // 取消后回选择：重新切倾倒再点源
   await page.locator('.toolrail-list').getByRole('button', { name: '倾倒' }).click()
   await clickUid(page, first.uid, 'flask-250')
   await expect(page.locator('.toast')).toContainText('已拿起源容器')
@@ -461,9 +472,30 @@ test('倾倒：弹框 Esc 取消清源；无长按慢倒', async ({ page }) => {
   await expect(page.locator('.pour-dialog')).toBeVisible()
   await page.locator('.pour-dialog').getByRole('button', { name: '取消' }).click()
   await expect(page.locator('.toast')).toContainText('已取消倾倒')
-  // 取消按钮不清工具：仍在倾倒，可直接再点源
-  await clickUid(page, first.uid, 'flask-250')
-  await expect(page.locator('.toast')).toContainText('已拿起源容器')
+  // 取消后保持选择，不残留倾倒工具
+  await expect(page.locator('.toolrail-list').getByRole('button', { name: '选择' })).toHaveClass(/active/)
+  await expect(page.locator('.floating-hint')).toHaveCount(0)
+})
+
+test('摇瓶 25% 硬上限：面板加液钳制并提示；烧杯不受影响', async ({ page }) => {
+  await ready(page)
+  const box = await canvasBox(page)
+  const flask = await place(page, 'flask-250', 150, 180)
+  const flaskItem = (await instances(page)).find((item) => item.uid === flask)!
+  await page.mouse.click(box.x + flaskItem.x + 37, box.y + flaskItem.y + 48)
+  await page.getByLabel('体积').fill('100')
+  await page.getByRole('button', { name: '加入' }).click()
+  await expect(page.locator('.toast')).toContainText('摇瓶最多装 25%')
+  let list = await instances(page)
+  expect(list.find((item) => item.uid === flask)!.volumeUl).toBe(62_500)
+
+  const beaker = await place(page, 'beaker-250', 400, 180)
+  const beakerItem = (await instances(page)).find((item) => item.uid === beaker)!
+  await page.mouse.click(box.x + beakerItem.x + 30, box.y + beakerItem.y + 40)
+  await page.getByLabel('体积').fill('100')
+  await page.getByRole('button', { name: '加入' }).click()
+  list = await instances(page)
+  expect(list.find((item) => item.uid === beaker)!.volumeUl).toBe(100_000)
 })
 
 test('倾倒：点空白给出提示', async ({ page }) => {

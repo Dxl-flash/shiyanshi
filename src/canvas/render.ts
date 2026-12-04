@@ -12,7 +12,8 @@ export type { DrawLayer }
 export interface SceneOverlay {
   hoverSlot?: { deviceUid: string; slotId: string } | null
   hoverDock?: DockKey | null
-  pour?: { sourceUid: string; targetUid: string } | null
+  /** alpha < 1 表示确认倾倒后的短暂淡出连线；flow 表示沿连线流动的液滴。 */
+  pour?: { sourceUid: string; targetUid: string; alpha?: number; flow?: boolean } | null
   /** 已选中的倾倒源（尚未点目标/弹框未关）：画布上给出「拿起」高亮反馈。 */
   pourSource?: string | null
   index?: ContentPackIndex
@@ -216,26 +217,52 @@ function drawDock(ctx: CanvasRenderingContext2D, width: number, height: number, 
 function drawPourHint(
   ctx: CanvasRenderingContext2D,
   state: LabState,
-  pour: { sourceUid: string; targetUid: string },
+  pour: { sourceUid: string; targetUid: string; alpha?: number; flow?: boolean },
   index?: ContentPackIndex,
+  time = 0,
 ) {
   const source = state.instances.find((item) => item.uid === pour.sourceUid)
   const target = state.instances.find((item) => item.uid === pour.targetUid)
   if (!source || !target) return
   const from = instanceBounds(state, index, source)
   const to = instanceBounds(state, index, target)
+  const p0 = { x: source.x + from.w / 2, y: source.y + from.h / 3 }
+  const cp = { x: (source.x + target.x) / 2, y: Math.min(source.y, target.y) - 30 }
+  const p1 = { x: target.x + to.w / 2, y: target.y + to.h / 3 }
+  const pointAt = (t: number) => {
+    const u = 1 - t
+    return {
+      x: u * u * p0.x + 2 * u * t * cp.x + t * t * p1.x,
+      y: u * u * p0.y + 2 * u * t * cp.y + t * t * p1.y,
+    }
+  }
+
   ctx.save()
-  ctx.strokeStyle = 'rgba(127, 227, 192, 0.85)'
-  ctx.lineWidth = 3
+  ctx.globalAlpha = Math.max(0, Math.min(1, pour.alpha ?? 1))
   ctx.beginPath()
-  ctx.moveTo(source.x + from.w / 2, source.y + from.h / 3)
-  ctx.quadraticCurveTo(
-    (source.x + target.x) / 2,
-    Math.min(source.y, target.y) - 30,
-    target.x + to.w / 2,
-    target.y + to.h / 3,
-  )
-  ctx.stroke()
+  ctx.moveTo(p0.x, p0.y)
+  ctx.quadraticCurveTo(cp.x, cp.y, p1.x, p1.y)
+  if (pour.flow) {
+    // 确认倾倒后的液流：青蓝粗线 + 沿线滚动的液滴，约 2 秒内淡出（BR-24 相关的确认反馈）。
+    ctx.strokeStyle = 'rgba(127, 227, 192, 0.95)'
+    ctx.lineWidth = 4.5
+    ctx.setLineDash([12, 7])
+    ctx.lineDashOffset = -((time / 16) % 19)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = 'rgba(127, 227, 192, 0.95)'
+    for (let i = 0; i < 5; i += 1) {
+      const t = ((time / 500) + i / 5) % 1
+      const point = pointAt(t)
+      ctx.beginPath()
+      ctx.arc(point.x, point.y, 2.4, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(127, 227, 192, 0.85)'
+    ctx.lineWidth = 3
+    ctx.stroke()
+  }
   ctx.strokeStyle = 'rgba(127, 227, 192, 0.9)'
   ctx.lineWidth = 2
   ctx.setLineDash([5, 4])
@@ -397,7 +424,7 @@ export function renderLab(
       drawSelection(ctx, bounds.x, bounds.y, bounds.w, bounds.h, selected || pourSource, hovered, pourSource)
     }
   }
-  if (args.pour) drawPourHint(ctx, state, args.pour, index)
+  if (args.pour) drawPourHint(ctx, state, args.pour, index, time)
 
   if (dragPreview) {
     const def = ITEM_MAP[dragPreview.itemId]

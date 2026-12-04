@@ -12,6 +12,7 @@ import { containerDefOf, equipmentDefOf, findFreeSpot, findInstance, isContainer
 import { approxEqual } from './units'
 import { containerPositionInSlot, slotLayouts } from './layout'
 import { applyRuleSet, EMPTY_RULE_SET, type RuleSet, type VisualEffectRequest } from './rules'
+import { fillLimitMessage, fillLimitUl } from './validation'
 
 /**
  * 动作重放（BR-10、BR-15）。
@@ -170,13 +171,17 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       if (isLocked(state, target!)) return invalid(state, '设备运行中')
 
       const targetDef = containerDefOf(index, target)!
-      const remaining = Math.max(0, targetDef.capacityUl - target!.volumeUl)
-      if (remaining <= 1e-9) return invalid(state, '目标容量不足')
+      const flaskTarget = targetDef.visual === 'flask'
+      const remaining = Math.max(0, fillLimitUl(targetDef) - target!.volumeUl)
+      if (remaining <= 1e-9) {
+        return invalid(state, flaskTarget ? fillLimitMessage(targetDef) : '目标容量不足')
+      }
 
       const requested = payload.volumeUl
       let actual = requested
       if (actual > remaining + 1e-9) {
-        if (state.config.overflowPolicy === 'overflow') actual = remaining
+        // 摇瓶 25% 硬上限优先于超容量策略（BR-24）；其他容器按配置处理。
+        if (flaskTarget || state.config.overflowPolicy === 'overflow') actual = remaining
         else return invalid(state, '目标容量不足')
       }
 
@@ -187,8 +192,9 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
         if (!isContainer(index, source)) return invalid(state, '来源不是容器')
         if (source!.sealState === 'closed') return invalid(state, '来源已封口')
         if (isLocked(state, source!)) return invalid(state, '设备运行中')
-        // 允许溢出时，源按请求量减量，超出容量的部分落在台面上（纯动画，不生成对象）。
-        const sourceTake = requested
+        // 允许溢出时，源按请求量减量，超出容量的部分落在台面上（纯动画，不生成对象）；
+        // 摇瓶钳制时只取实际可加入的量，余量留在源里（守恒）。
+        const sourceTake = flaskTarget ? actual : requested
         if (source!.volumeUl + 1e-9 < sourceTake) return invalid(state, '来源液体不足')
         const result = takeContents(source!.contents, sourceTake)
         const ratio = sourceTake > 0 ? actual / sourceTake : 0
@@ -214,7 +220,7 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       }
       return {
         state: replaceInstance(state, target!.uid, {
-          volumeUl: Math.min(targetDef.capacityUl, target!.volumeUl + actual),
+          volumeUl: Math.min(fillLimitUl(targetDef), target!.volumeUl + actual),
           contents,
           everAdded,
         }),
@@ -235,28 +241,34 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
         ? action.payload.volumeUl
         : Math.min(action.payload.volumeUl, source!.volumeUl)
       if (requested <= 0) return invalid(state, '来源没有液体')
-      const remaining = Math.max(0, targetDef.capacityUl - target!.volumeUl)
-      if (remaining <= 1e-9) return invalid(state, '目标容量不足')
+      const flaskTarget = targetDef.visual === 'flask'
+      const remaining = Math.max(0, fillLimitUl(targetDef) - target!.volumeUl)
+      if (remaining <= 1e-9) {
+        return invalid(state, flaskTarget ? fillLimitMessage(targetDef) : '目标容量不足')
+      }
 
       let gain = requested
       if (gain > remaining + 1e-9) {
-        if (state.config.overflowPolicy === 'overflow') gain = remaining
+        // 摇瓶 25% 硬上限优先于超容量策略（BR-24）；其他容器按配置处理。
+        if (flaskTarget || state.config.overflowPolicy === 'overflow') gain = remaining
         else return invalid(state, '目标容量不足')
       }
 
       // 库存瓶不减量：成分直接来自试剂定义（BR-01/BR-14）
       let taken: ContentPart[]
       let rest: ContentPart[]
+      // 摇瓶钳制时源只减实际倒出的量，余量留在源里（守恒）；其他情况保持原有语义。
+      const sourceTake = flaskTarget ? gain : requested
       if (isStockSource) {
         if (!sourceDef?.reagentId) return invalid(state, '库存瓶缺少试剂')
         taken = [{ reagentId: sourceDef.reagentId, volumeUl: gain }]
         rest = source!.contents
       } else {
-        const split = takeContents(source!.contents, requested)
+        const split = takeContents(source!.contents, sourceTake)
         taken = split.taken
         rest = split.rest
       }
-      const ratio = requested > 0 ? gain / requested : 0
+      const ratio = sourceTake > 0 ? gain / sourceTake : 0
       let contents = target!.contents
       const everAdded = [...target!.everAdded]
       for (const part of taken) {
@@ -269,12 +281,12 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       let next = state
       if (!isStockSource) {
         next = replaceInstance(state, source!.uid, {
-          volumeUl: Math.max(0, source!.volumeUl - requested),
+          volumeUl: Math.max(0, source!.volumeUl - sourceTake),
           contents: rest,
         })
       }
       next = replaceInstance(next, target!.uid, {
-        volumeUl: Math.min(targetDef.capacityUl, target!.volumeUl + gain),
+        volumeUl: Math.min(fillLimitUl(targetDef), target!.volumeUl + gain),
         contents,
         everAdded,
       })
