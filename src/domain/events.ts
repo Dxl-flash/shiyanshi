@@ -18,6 +18,7 @@ const EVENT_TYPE: Record<Action['type'], string> = {
   LOAD_DEVICE: 'deviceLoaded',
   UNLOAD_DEVICE: 'deviceUnloaded',
   SET_PARAM: 'paramSet',
+  SET_DISPLAY_SCALE: 'displayScaleSet',
   START_DEVICE: 'deviceStarted',
   STOP_DEVICE: 'deviceStopped',
   WAIT_NOTE: 'waitNoted',
@@ -54,6 +55,9 @@ export function eventsForAction(action: Action): DomainEvent[] {
   }
   if (action.type === 'SET_PARAM') {
     return [{ ...base, data: { key: action.payload.key, value: action.payload.value } }]
+  }
+  if (action.type === 'SET_DISPLAY_SCALE') {
+    return [{ ...base, data: { scale: action.payload.scale } }]
   }
   if (action.type === 'WAIT_NOTE') {
     return [{ ...base, data: { durationSec: action.payload.durationSec, text: action.payload.text } }]

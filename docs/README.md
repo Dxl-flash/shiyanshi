@@ -4,9 +4,9 @@
 >
 > `docs/spec/lab-simulator-spec.md` 是**唯一事实来源**。其他文档只补充字段、任务、用例和视觉参数，不重复决策；与 spec 冲突时以 spec 为准，并回改下位文档。
 
-最后更新：2026-12-03（spec **v1.13**；1.0 tag `v1.0.0`；**v1.1 已立项**）
+最后更新：2026-12-04（spec **v1.14**；1.0 tag `v1.0.0`；**v1.1 进行中**：用户反馈步1～3 已 tag，步4 fix-scale）
 
-> 📌 **v1.1 进行中**：backlog B-01～B-09 全做 + test-report 排期项 + US-66。设计见 spec v1.13；任务见 [`docs/plan/implementation-plan.md`](plan/implementation-plan.md) **第 13 节**；backlog 状态见 [`docs/plan/backlog.md`](plan/backlog.md)。**编码前须完成 plan 13.0 文档阶段并经用户点头（V11-D08）。**
+> 📌 **v1.1 进行中**：backlog B-01～B-09 全做 + test-report 排期项 + US-66；用户反馈 4 问题分窗修复（步4 显示缩放）。设计见 spec v1.14；任务见 [`docs/plan/implementation-plan.md`](plan/implementation-plan.md) **第 13 节**；backlog 状态见 [`docs/plan/backlog.md`](plan/backlog.md)。
 
 ## 一、按阶段归档
 

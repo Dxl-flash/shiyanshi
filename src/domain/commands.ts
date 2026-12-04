@@ -6,6 +6,7 @@ import type {
   DomainState,
   RuntimeConfig,
 } from './types'
+import { clampDisplayScale } from './types'
 import { newUid } from './state'
 import { validateCommand, recommendedFillWarning } from './validation'
 import { appendAction } from './replay'
@@ -195,6 +196,16 @@ export function executeCommand(
         type: 'SET_PARAM',
         targetUid: command.uid,
         payload: { key: command.key, value: command.value },
+      }
+      return finish(state, action, index, ruleSet, validation.warnings)
+    }
+
+    case 'SET_DISPLAY_SCALE': {
+      const action: Action = {
+        ...baseAction(),
+        type: 'SET_DISPLAY_SCALE',
+        targetUid: command.uid,
+        payload: { scale: clampDisplayScale(command.scale) },
       }
       return finish(state, action, index, ruleSet, validation.warnings)
     }

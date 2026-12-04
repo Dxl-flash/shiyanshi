@@ -4,6 +4,7 @@ import { ITEM_MAP } from '../data/items'
 import { fitInSlot, slotLayouts } from '../domain/layout'
 import { dockLayout, dockShelf, type DockKey } from './dock'
 import { drawItem, itemBounds } from './drawItems'
+import { itemSizePx } from './geometry'
 import { drawSelection, roundedRect, type DrawContext, type DrawLayer } from './palette'
 
 export type { DrawLayer }
@@ -85,6 +86,9 @@ function drawWaste(ctx: CanvasRenderingContext2D, width: number, height: number)
 /**
  * 容器在设备槽位内的显示框：自然尺寸放不下时等比缩小（fitInSlot，与领域落点同源）。
  * 返回 null = 不在槽内（或无索引），按自然尺寸处理。
+ *
+ * 槽内滑条语义（D-84）：fit 只按**定义尺寸**算（不含 displayScale），
+ * 有效缩放 = fit.scale × displayScale；领域落点 x/y 不变，允许放大后视觉溢出槽位。
  */
 function hostedFit(
   state: LabState,
@@ -97,9 +101,11 @@ function hostedFit(
   if (!device || !def) return null
   const layout = slotLayouts(device, def).find(({ slot }) => slot.id === instance.slotId)
   if (!layout) return null
-  const natural = itemBounds(instance)
+  const natural = itemSizePx(instance.itemId)
+  const ds = instance.displayScale ?? 1
   const fit = fitInSlot(layout.rect, natural)
-  return { x: fit.x, y: fit.y, w: natural.w * fit.scale, h: natural.h * fit.scale, scale: fit.scale }
+  const scale = fit.scale * ds
+  return { x: fit.x, y: fit.y, w: natural.w * scale, h: natural.h * scale, scale }
 }
 
 /** 显示包围盒：槽内容器用缩放后的框，其余用自然尺寸（位置取实例存储值）。 */
@@ -262,13 +268,26 @@ export function renderLab(
     const def = ITEM_MAP[instance.itemId]
     if (!def) return
     emit(def.category === 'equipment' ? 'equipment' : 'container')
-    // 槽内容器：自然尺寸绘制 + 整体等比缩小居中（fitInSlot 与领域落点同源）；
-    // 抬起拖动（lift）时按自由物体画，不套槽内缩放。
+    // 槽内容器：定义尺寸 fit + displayScale（D-84）；抬起拖动（lift）按自由物体，只套 displayScale。
+    const ds = instance.displayScale ?? 1
     const fit = lift ? null : hostedFit(state, index, instance)
-    if (fit && fit.scale !== 1) {
+    if (fit) {
       ctx.save()
       ctx.translate(fit.x, fit.y)
       ctx.scale(fit.scale, fit.scale)
+      drawItem({
+        ctx, instance, x: 0, y: 0, time, lift, onLayer: emit,
+        selected: selectedUid === instance.uid,
+        hovered: hoverUid === instance.uid,
+        runningDevice: isDeviceRunning(state, instance.uid, time),
+      })
+      ctx.restore()
+      return
+    }
+    if (ds !== 1) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(ds, ds)
       drawItem({
         ctx, instance, x: 0, y: 0, time, lift, onLayer: emit,
         selected: selectedUid === instance.uid,

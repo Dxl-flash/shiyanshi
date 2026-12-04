@@ -67,6 +67,8 @@ export function summarize(action: Action): string {
       return '倾倒'
     case 'SET_PARAM':
       return `设为 ${action.payload.value}`
+    case 'SET_DISPLAY_SCALE':
+      return `显示大小 ${action.payload.scale}×`
     case 'WAIT_NOTE':
       return `等待 ${action.payload.durationSec} 秒`
     case 'OBSERVE':

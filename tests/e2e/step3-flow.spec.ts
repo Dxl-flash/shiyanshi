@@ -12,6 +12,7 @@ interface ViewInstance {
   sealId: string | null
   label?: string
   running?: boolean
+  displayScale?: number
 }
 
 async function ready(page: Page) {
@@ -541,4 +542,36 @@ test('时间线：删除、恢复、回放查看、从这里继续', async ({ pa
   expect((await actions(page)).length).toBe(1)
   await page.getByRole('button', { name: '撤销' }).click()
   expect((await actions(page)).length).toBe(before.length)
+})
+
+test('Inspector 显示大小滑条：改缩放后容量数字不变（US-61、D-84）', async ({ page }) => {
+  await ready(page)
+  await place(page, 'flask-250', 200, 220)
+  const flask = (await instances(page))[0]
+  await clickUid(page, flask.uid, 'flask-250')
+  await page.getByLabel('体积').fill('50')
+  await page.getByRole('button', { name: '加入' }).click()
+
+  const slider = page.getByLabel('显示大小')
+  await expect(slider).toBeVisible()
+  await expect(slider).toHaveValue('1')
+
+  // 松手提交（ParamSlider onPointerUp）
+  await slider.fill('1.6')
+  await slider.dispatchEvent('pointerup')
+  let list = await instances(page)
+  expect(list[0].displayScale).toBeCloseTo(1.6)
+  expect(list[0].volumeUl).toBe(50_000)
+  await expect(page.locator('.prop').filter({ hasText: '容量' })).toContainText('250 mL')
+  await expect(page.locator('.prop').filter({ hasText: '液面' })).toContainText('50 mL')
+
+  await slider.fill('0.6')
+  await slider.dispatchEvent('pointerup')
+  list = await instances(page)
+  expect(list[0].displayScale).toBeCloseTo(0.6)
+  expect(list[0].volumeUl).toBe(50_000)
+
+  // 时间线摘要含显示大小
+  const labels = (await actions(page)).map((action) => action.type)
+  expect(labels).toContain('SET_DISPLAY_SCALE')
 })

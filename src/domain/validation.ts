@@ -286,6 +286,14 @@ export function validateCommand(
       return { rejection: null, warnings }
     }
 
+    case 'SET_DISPLAY_SCALE': {
+      const instance = findInstance(state, command.uid)
+      if (!instance) return reject('BR-01', '对象不存在')
+      if (!Number.isFinite(command.scale)) return reject('BR-01', '显示缩放必须是数值')
+      // 越界由命令层硬钳 0.4～2.5（D-84）；此处只挡非法值，不写状态
+      return { rejection: null, warnings }
+    }
+
     case 'START_DEVICE': {
       const device = findInstance(state, command.deviceUid)
       if (!isEquipment(index, device)) return reject('BR-01', '该对象不是设备')

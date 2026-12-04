@@ -998,5 +998,7 @@ export function drawItem(args: DrawArgs): { w: number; h: number } {
 }
 
 export function itemBounds(instance: ItemInstance): { w: number; h: number } {
-  return itemSizePx(instance.itemId)
+  const base = itemSizePx(instance.itemId)
+  const scale = instance.displayScale ?? 1
+  return { w: base.w * scale, h: base.h * scale }
 }

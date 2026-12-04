@@ -404,6 +404,7 @@ export class LabStore {
       labelColor: instance.labelColor,
       sealId: instance.sealId,
       slotId: instance.slotId,
+      displayScale: instance.displayScale,
     }
   }
 
@@ -541,6 +542,10 @@ export class LabStore {
 
   setParam(uid: string, key: string, value: number): StoreFeedback {
     return feedback(this.dispatch({ type: 'SET_PARAM', uid, key, value }))
+  }
+
+  setDisplayScale(uid: string, scale: number): StoreFeedback {
+    return feedback(this.dispatch({ type: 'SET_DISPLAY_SCALE', uid, scale }))
   }
 
   toggleCap(uid: string): StoreFeedback {
@@ -868,6 +873,8 @@ export class LabStore {
         const unit = this.paramUnit(action.payload.key)
         return `设为 ${action.payload.value}${unit}`
       }
+      case 'SET_DISPLAY_SCALE':
+        return `显示大小 ${action.payload.scale}×`
       case 'WAIT_NOTE':
         return `等待 ${formatDuration(action.payload.durationSec)}`
       case 'OBSERVE':

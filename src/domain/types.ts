@@ -195,6 +195,19 @@ export const DEFAULT_CONFIG: RuntimeConfig = {
   recording: { ...DEFAULT_RECORDING },
 }
 
+/** 实例显示缩放硬钳（D-84）：命令/校验/reducer 统一区间。 */
+export const DISPLAY_SCALE_MIN = 0.4
+export const DISPLAY_SCALE_MAX = 2.5
+/** Inspector 滑条 UI 区间（不必覆盖硬钳全幅）。 */
+export const DISPLAY_SCALE_UI_MIN = 0.6
+export const DISPLAY_SCALE_UI_MAX = 1.6
+export const DISPLAY_SCALE_UI_STEP = 0.05
+
+export function clampDisplayScale(value: number): number {
+  if (!Number.isFinite(value)) return 1
+  return Math.min(DISPLAY_SCALE_MAX, Math.max(DISPLAY_SCALE_MIN, value))
+}
+
 // ---------------------------------------------------------------------------
 // 实例（instance，属于当前实验，可变）
 // ---------------------------------------------------------------------------
@@ -223,6 +236,8 @@ export interface InstanceState {
   running: boolean
   /** 标签颜色（D-72）。 */
   labelColor?: string
+  /** 实例级显示缩放（D-84）；缺省 1，只影响绘制与命中，不改容量/守恒。 */
+  displayScale?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -307,6 +322,13 @@ export interface SetParamAction extends ActionBase {
   payload: { key: string; value: number }
 }
 
+/** 实例显示缩放（D-84）；payload.scale 已硬钳 0.4～2.5。 */
+export interface SetDisplayScaleAction extends ActionBase {
+  type: 'SET_DISPLAY_SCALE'
+  targetUid: string
+  payload: { scale: number }
+}
+
 export interface StartDeviceAction extends ActionBase {
   type: 'START_DEVICE'
   targetUid: string
@@ -359,6 +381,7 @@ export type Action =
   | LoadDeviceAction
   | UnloadDeviceAction
   | SetParamAction
+  | SetDisplayScaleAction
   | StartDeviceAction
   | StopDeviceAction
   | WaitNoteAction
@@ -408,6 +431,7 @@ export type Command =
   | { type: 'LOAD_DEVICE'; deviceUid: string; containerUid: string; slotId: string }
   | { type: 'UNLOAD_DEVICE'; deviceUid: string; containerUid: string; slotId: string }
   | { type: 'SET_PARAM'; uid: string; key: string; value: number }
+  | { type: 'SET_DISPLAY_SCALE'; uid: string; scale: number }
   | { type: 'START_DEVICE'; deviceUid: string }
   | { type: 'STOP_DEVICE'; deviceUid: string }
   | { type: 'WAIT_NOTE'; durationSec: number; text: string }

@@ -4,6 +4,11 @@ import { ITEM_MAP } from '../data/items'
 import { liquidColor } from '../canvas/palette'
 import { labStore } from '../engine/store'
 import { formatVolume } from '../domain/units'
+import {
+  DISPLAY_SCALE_UI_MAX,
+  DISPLAY_SCALE_UI_MIN,
+  DISPLAY_SCALE_UI_STEP,
+} from '../domain/types'
 
 interface Props {
   state: LabState
@@ -44,6 +49,7 @@ function ParamSlider(props: {
       </div>
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}
@@ -147,6 +153,17 @@ export function Inspector({
               <div className="prop"><span>标签</span><strong>{instance.label || '无'}</strong></div>
               <div className="prop"><span>位置</span><strong>{Math.round(instance.x)}, {Math.round(instance.y)}</strong></div>
             </div>
+
+            <ParamSlider
+              label="显示大小"
+              unit="×"
+              min={DISPLAY_SCALE_UI_MIN}
+              max={DISPLAY_SCALE_UI_MAX}
+              step={DISPLAY_SCALE_UI_STEP}
+              value={instance.displayScale ?? 1}
+              disabled={readOnly}
+              onCommit={(value) => showFeedback(labStore.setDisplayScale(instance.uid, value))}
+            />
 
             <div className="action-grid">
               <button className="btn ghost" onClick={toggleSeal} disabled={readOnly}>

@@ -7,6 +7,7 @@ import type {
   InstanceState,
   RuntimeConfig,
 } from './types'
+import { clampDisplayScale } from './types'
 import { containerDefOf, equipmentDefOf, findFreeSpot, findInstance, isContainer, isEquipment, replaceInstance } from './state'
 import { approxEqual } from './units'
 import { containerPositionInSlot, slotLayouts } from './layout'
@@ -320,6 +321,18 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       return {
         state: replaceInstance(state, action.targetUid, {
           params: { ...device!.params, [action.payload.key]: action.payload.value },
+        }),
+      }
+    }
+
+    case 'SET_DISPLAY_SCALE': {
+      const instance = findInstance(state, action.targetUid)
+      if (!instance) return invalid(state, '对象不存在')
+      if (!Number.isFinite(action.payload.scale)) return invalid(state, '显示缩放不合法')
+      // 重放即真相源：再钳一次，保证旧档/手改动作也不会写出区间外值（D-84）
+      return {
+        state: replaceInstance(state, action.targetUid, {
+          displayScale: clampDisplayScale(action.payload.scale),
         }),
       }
     }

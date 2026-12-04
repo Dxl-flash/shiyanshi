@@ -1,6 +1,6 @@
 # 数据格式规范
 
-> 依据：spec **v1.13** 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节（含 v1.1 D-77～D-82）。
+> 依据：spec **v1.14** 第 3.4、6.1、6.6、7.1、7.3、7.5、7.6 节（含 v1.1 D-77～D-84）。
 >
 > 性质：**下位规范**。只定义字段名、类型、单位、文件位置、版本和加载失败行为；业务规则、用户故事、验收标准以 spec 为准。与 spec 冲突时以 spec 为准。
 
@@ -393,6 +393,7 @@ V = Σ (π / 12) × (d1² + d1×d2 + d2²) × Δh
 | `LOAD_DEVICE` | 设备 | `containerUid`, `slotId` | 装入槽位 |
 | `UNLOAD_DEVICE` | 设备 | `containerUid`, `slotId` | 取出 |
 | `SET_PARAM` | 设备 | `key`, `value` | 松手提交一条（BR-06） |
+| `SET_DISPLAY_SCALE` | 容器/器材实例 | `scale` | 实例显示缩放（US-61、D-84）；**硬钳 0.4～2.5**（非法不写，越界钳制）；只影响绘制与命中，不改 `capacityUl`/`segments`/守恒；Inspector 滑条 UI 0.6～1.6 步进 0.05；槽内有效缩放 = 槽位 fit × scale |
 | `START_DEVICE` | 设备 | 无 | 至少装入一个容器且参数有效 |
 | `STOP_DEVICE` | 设备 | 无 | 运行中才能停止 |
 | `WAIT_NOTE` | 无 | `durationSec`, `text` | 只是说明步骤，不计算实验时间（BR-16） |

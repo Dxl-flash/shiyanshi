@@ -112,6 +112,7 @@ export default function App() {
         labStore.loadDevice(deviceUid, containerUid, slotId),
       startDevice: (uid: string) => labStore.startDevice(uid),
       setParam: (uid: string, key: string, value: number) => labStore.setParam(uid, key, value),
+      setDisplayScale: (uid: string, scale: number) => labStore.setDisplayScale(uid, scale),
       find: (itemId: string) =>
         labStore.getSnapshot().instances.find((i) => i.itemId === itemId)?.uid ?? null,
       findAll: (itemId: string) =>

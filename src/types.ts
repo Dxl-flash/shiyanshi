@@ -80,6 +80,8 @@ export interface ItemInstance {
   labelColor?: string
   sealId?: string | null
   slotId?: string | null
+  /** 实例级显示缩放（D-84）；缺省 1。 */
+  displayScale?: number
 }
 
 export interface LabState {
