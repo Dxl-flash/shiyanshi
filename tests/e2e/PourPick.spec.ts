@@ -73,7 +73,7 @@ test('选源成功：toast 提示 + lifted 青蓝高亮（即使 selectedUid 已
   // 1) toast 明确反馈
   await expect(page.locator('.toast')).toContainText('已拿起源容器')
   // 2) floating hint 同步
-  expect(await hint(page)).toContain('正在倾倒')
+  expect(await hint(page)).toContain('已拿起源')
   // 3) 画布升为 lifted 青蓝（点击前后有视觉增量）
   await page.mouse.move(10, 10)
   await page.waitForTimeout(300)

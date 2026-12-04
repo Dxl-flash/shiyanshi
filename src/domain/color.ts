@@ -93,8 +93,9 @@ export function mixHexColors(entries: Array<{ color: string; weight: number }>):
 export function liquidColor(contents: ContentPart[], index: ContentPackIndex): string {
   const entries = contents
     .map((part) => {
+      if (part.volumeUl <= 0) return null
       const def = index.reagents.get(part.reagentId)
-      return def ? { color: def.color, weight: Math.max(0, part.volumeUl) } : null
+      return def ? { color: def.color, weight: part.volumeUl } : null
     })
     .filter((entry): entry is { color: string; weight: number } => entry !== null)
   if (entries.length === 0) return '#cfe6f2'

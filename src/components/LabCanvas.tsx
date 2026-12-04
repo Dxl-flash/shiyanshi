@@ -6,12 +6,8 @@ import { hitTest, renderLab, wasteRect } from '../canvas/render'
 import { dockHit, type DockKey } from '../canvas/dock'
 import { equipmentBox, nearestSlot } from '../domain/layout'
 import { recordingFlag } from '../recorder/recordingFlag'
-import {
-  currentHeld,
-  finishPour,
-  updatePour,
-  type Session,
-} from '../interaction/toolSession'
+import { currentHeld, finishPour, type Session } from '../interaction/toolSession'
+import { formatVolume, parseMlInput } from '../domain/units'
 
 interface Props {
   state: LabState
@@ -30,7 +26,7 @@ interface Props {
   onDiscardTool: () => void
   onDock: (key: DockKey) => void
   onPickPour: (uid: string) => void
-  onPour: (sourceUid: string, targetUid: string, volumeUl: number) => void
+  onPour: (sourceUid: string, targetUid: string, volumeUl: number) => boolean
   onRequestSeal: (uid: string) => void
   onRequestLabel: (uid: string) => void
   onRequestDiscard: (uid: string) => void
@@ -45,27 +41,13 @@ interface Props {
   playheadTime: number
 }
 
-interface PourState {
+/** 点目标后弹出的体积输入（无长按/定时倒液）。 */
+interface PourDialog {
   sourceUid: string
   targetUid: string
-  startedAt: number
-  volumeUl: number
-}
-
-const POUR_RATE_UL_PER_SEC = 2500
-/** 最短有效按压：低于此时长视为快速单击——提示按住而不是静默丢弃（也不提交）。 */
-const MIN_POUR_HOLD_MS = 100
-
-/** 按压时长 → 最终体积（与 startPour 定时器同源）；不足最短按压返回 0。 */
-function pouredVolume(
-  startedAt: number,
-  sourceUl: number,
-  remainingUl: number,
-  now = performance.now(),
-): number {
-  const elapsedMs = now - startedAt
-  if (elapsedMs < MIN_POUR_HOLD_MS) return 0
-  return Math.round(Math.min((elapsedMs / 1000) * POUR_RATE_UL_PER_SEC, sourceUl, remainingUl))
+  maxUl: number
+  /** 输入框草稿，单位 mL（与面板加液一致）。 */
+  draftMl: string
 }
 
 export function LabCanvas({
@@ -79,7 +61,8 @@ export function LabCanvas({
   const [hoverUid, setHoverUid] = useState<string | null>(null)
   const [dragPreview, setDragPreview] = useState<{ itemId: string; x: number; y: number } | null>(null)
   const [hoverDock, setHoverDock] = useState<DockKey | null>(null)
-  const [pourView, setPourView] = useState<PourState | null>(null)
+  const [pourDialog, setPourDialog] = useState<PourDialog | null>(null)
+  const [pourError, setPourError] = useState('')
   // 拖动预览与槽位高亮是纯画布视图（不进 JSX）：用 ref 每帧喂给渲染循环，
   // mousemove 时不触发 React 重渲染（重渲染本身也会加剧拖动卡顿）。
   const movePreviewRef = useRef<{ uid: string; x: number; y: number } | null>(null)
@@ -87,8 +70,6 @@ export function LabCanvas({
   const draggingRef = useRef<{
     uid: string; dx: number; dy: number; startX: number; startY: number; moved: boolean
   } | null>(null)
-  const pourRef = useRef<PourState | null>(null)
-  const pourTimerRef = useRef<number | null>(null)
   const stateRef = useRef(state)
   const sessionRef = useRef(session)
   const selectedRef = useRef(selectedUid)
@@ -100,7 +81,7 @@ export function LabCanvas({
   // 否则每次 mousemove 都重跑 effect → resize 重设 canvas.width → 清屏闪烁。
   const indexRef = useRef(index)
   const hoverDockRef = useRef(hoverDock)
-  const pourViewRef = useRef(pourView)
+  const pourDialogRef = useRef(pourDialog)
 
   stateRef.current = state
   sessionRef.current = session
@@ -111,7 +92,7 @@ export function LabCanvas({
   readOnlyRef.current = readOnly
   indexRef.current = index
   hoverDockRef.current = hoverDock
-  pourViewRef.current = pourView
+  pourDialogRef.current = pourDialog
 
   const updateMovePreview = (next: { uid: string; x: number; y: number } | null) => {
     movePreviewRef.current = next
@@ -136,69 +117,83 @@ export function LabCanvas({
     return null
   }
 
-  /**
-   * 结束倒液手势。三种出口：
-   * - commit（松手）/ cancel（移出画布）：现算体积——有效按压（≥最短按压）提交，
-   *   不足则提示按住目标并**保留源**（可直接重试）；
-   * - escape：主动取消，回滚预览并明确提示。
-   */
-  const stopPour = (mode: 'commit' | 'cancel' | 'escape') => {
-    if (pourTimerRef.current) window.clearInterval(pourTimerRef.current)
-    pourTimerRef.current = null
-    const pouring = pourRef.current
-    pourRef.current = null
-    setPourView(null)
-    if (!pouring) return
-    const latest = sessionRef.current
-
-    if (mode === 'escape') {
-      onSession(finishPour(latest).session)
-      onNotice('已取消倾倒')
-      return
-    }
-
-    // 现算最终体积：不依赖 80ms 定时器是否 tick，任意有效按压时长都可提交。
-    const source = stateRef.current.instances.find((item) => item.uid === pouring.sourceUid)
-    const target = stateRef.current.instances.find((item) => item.uid === pouring.targetUid)
-    const targetDef = target ? ITEM_MAP[target.itemId] : undefined
-    const remaining = target ? Math.max(0, (targetDef?.capacityUl ?? 0) - target.volumeUl) : 0
-    const volumeUl = pouredVolume(pouring.startedAt, source?.volumeUl ?? 0, remaining)
-
-    if (volumeUl > 0) {
-      onSession(finishPour(latest).session)
-      onPour(pouring.sourceUid, pouring.targetUid, volumeUl)
-      return
-    }
-
-    // 快速单击（不足最短按压）：提示 + 保留源，用户可立即按住目标重试。
-    onNotice('按住目标容器不放才能倾倒')
-    onSession(updatePour(latest, 0))
+  /** 源可倒体积：库存瓶无限（用目标剩余上限），普通容器取 volumeUl。 */
+  const sourceAvailableUl = (sourceUid: string): number => {
+    const source = stateRef.current.instances.find((item) => item.uid === sourceUid)
+    if (!source) return 0
+    const def = source.defId ? indexRef.current.containers.get(source.defId) : undefined
+    if (def?.stock) return Number.POSITIVE_INFINITY
+    return source.volumeUl
   }
 
-  const startPour = (sourceUid: string, targetUid: string) => {
+  const cancelPour = (notice: boolean) => {
+    setPourDialog(null)
+    setPourError('')
+    if (sessionRef.current.pourSourceUid) {
+      onSession(finishPour(sessionRef.current).session)
+    }
+    if (notice) onNotice('已取消倾倒')
+  }
+
+  /** 点目标：校验后打开体积输入弹框（不再长按/定时倒液）。 */
+  const openPourDialog = (sourceUid: string, targetUid: string) => {
     const source = stateRef.current.instances.find((item) => item.uid === sourceUid)
     const target = stateRef.current.instances.find((item) => item.uid === targetUid)
     if (!source || !target) return
-    // 点到非容器（设备等）：明确提示而不是套用「已满」文案。
-    if (!target.defId || !index.containers.has(target.defId)) {
+    if (!target.defId || !indexRef.current.containers.has(target.defId)) {
       onNotice('只能倾倒进容器')
       return
     }
-    const targetDef = ITEM_MAP[target.itemId]
-    const remaining = Math.max(0, (targetDef?.capacityUl ?? 0) - target.volumeUl)
-    if (source.volumeUl <= 0) { onNotice('源容器没有液体'); return }
-    if (remaining <= 0) { onNotice('目标容器已满'); return }
-    const initial: PourState = { sourceUid, targetUid, startedAt: performance.now(), volumeUl: 0 }
-    pourRef.current = initial
-    setPourView(initial)
-    pourTimerRef.current = window.setInterval(() => {
-      const current = pourRef.current
-      if (!current) return
-      const volumeUl = pouredVolume(current.startedAt, source.volumeUl, remaining)
-      current.volumeUl = volumeUl
-      setPourView({ ...current })
-      onSession(updatePour(sessionRef.current, volumeUl))
-    }, 80)
+    const targetContainer = indexRef.current.containers.get(target.defId)
+    if (targetContainer?.stock) {
+      onNotice('不能倒入库存瓶')
+      return
+    }
+    if (target.capped) {
+      onNotice('请先开盖')
+      return
+    }
+    const sourceAvailable = sourceAvailableUl(sourceUid)
+    if (sourceAvailable <= 0) {
+      onNotice('源容器没有液体')
+      return
+    }
+    const remaining = Math.max(0, (targetContainer?.capacityUl ?? 0) - target.volumeUl)
+    if (remaining <= 0) {
+      onNotice('目标容器已满')
+      return
+    }
+    const maxUl = Math.min(sourceAvailable, remaining)
+    setPourError('')
+    setPourDialog({
+      sourceUid,
+      targetUid,
+      maxUl,
+      draftMl: String(Math.round((maxUl / 1000) * 100) / 100),
+    })
+  }
+
+  const confirmPour = () => {
+    const dialog = pourDialogRef.current
+    if (!dialog) return
+    const ul = parseMlInput(dialog.draftMl)
+    if (ul === null) {
+      setPourError('请输入大于 0 的体积（mL）')
+      return
+    }
+    if (ul > dialog.maxUl + 1e-9) {
+      setPourError(`最多可倒 ${formatVolume(dialog.maxUl)}`)
+      return
+    }
+    const ok = onPour(dialog.sourceUid, dialog.targetUid, ul)
+    if (ok) {
+      setPourDialog(null)
+      setPourError('')
+      onSession(finishPour(sessionRef.current).session)
+    } else {
+      // 领域拒绝：保留弹框，错误经 toast + 弹框内提示
+      setPourError('倾倒被拒绝，请调整体积或检查开盖状态')
+    }
   }
 
   useEffect(() => {
@@ -234,7 +229,7 @@ export function LabCanvas({
         const sample = Boolean((window as unknown as { __frameTimes?: number[] }).__frameTimes)
         const t0 = sample ? performance.now() : 0
         // 高频变化的值全部经 ref 读取：effect 依赖只剩挂载条件，拖动时不再重跑。
-        const pour = pourViewRef.current
+        const dialog = pourDialogRef.current
         const currentSession = sessionRef.current
         renderLab({
           ctx,
@@ -249,9 +244,10 @@ export function LabCanvas({
           index: indexRef.current,
           hoverSlot: hoverSlotRef.current,
           hoverDock: hoverDockRef.current,
-          pour: pour ? { sourceUid: pour.sourceUid, targetUid: pour.targetUid } : null,
-          // 选中源但尚未按住目标：源容器「拿起」高亮（流程 B 视觉反馈）
-          pourSource: !pour && currentSession.tool === 'pour' ? currentSession.pourSourceUid : null,
+          // 弹框打开：源→目标连线预览（模型之间互动）
+          pour: dialog ? { sourceUid: dialog.sourceUid, targetUid: dialog.targetUid } : null,
+          // 已选源（含弹框打开时）：源容器「拿起」青蓝高亮
+          pourSource: currentSession.tool === 'pour' ? currentSession.pourSourceUid : null,
         })
         if (sample) {
           const frames = (window as unknown as { __frameTimes: number[] }).__frameTimes
@@ -291,10 +287,6 @@ export function LabCanvas({
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
   }, [canvasRef, onRange, onVolume])
-
-  useEffect(() => () => {
-    if (pourTimerRef.current) window.clearInterval(pourTimerRef.current)
-  }, [])
 
   const toLocal = (clientX: number, clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect()
@@ -340,10 +332,12 @@ export function LabCanvas({
       return
     }
     if (current.tool === 'pour') {
+      // 弹框打开时忽略画布点击（焦点在输入框/按钮）
+      if (pourDialogRef.current) return
       if (current.pourSourceUid) {
         if (uid) {
           if (uid === current.pourSourceUid) onNotice('不能倒进自己')
-          else startPour(current.pourSourceUid, uid)
+          else openPourDialog(current.pourSourceUid, uid)
         } else {
           onNotice('请点击容器')
         }
@@ -372,6 +366,13 @@ export function LabCanvas({
     // 提示框里的输入框失焦时才提交；先让它失焦，再按新值吸液/排液。
     const active = document.activeElement
     if (active instanceof HTMLInputElement && active.closest('.floating-hint')) active.blur()
+    // 倾倒弹框打开：点画布空白处取消（清源）
+    if (pourDialogRef.current) {
+      const { x, y } = toLocal(e.clientX, e.clientY)
+      const uid = hitTest(stateRef.current, x, y, index)
+      if (!uid) cancelPour(true)
+      return
+    }
     const { x, y } = toLocal(e.clientX, e.clientY)
     const size = canvasSize()
     const dock = dockHit(size.width, size.height, x, y)
@@ -475,13 +476,16 @@ export function LabCanvas({
     draggingRef.current = null
     updateMovePreview(null)
     hoverSlotRef.current = null
-    if (pourRef.current) stopPour('cancel')
   }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (pourRef.current) stopPour('escape')
+      // 倾倒弹框：Esc 取消（清源 + 提示）
+      if (pourDialogRef.current) {
+        cancelPour(true)
+        return
+      }
       draggingRef.current = null
       updateMovePreview(null)
       hoverSlotRef.current = null
@@ -528,6 +532,17 @@ export function LabCanvas({
     onDropItem(itemId, x, y)
   }
 
+  // 弹框定位：目标实例旁（canvas-wrap 内绝对定位）
+  const dialogTarget = pourDialog
+    ? state.instances.find((item) => item.uid === pourDialog.targetUid)
+    : undefined
+  const dialogLeft = dialogTarget
+    ? Math.min(dialogTarget.x + 56, canvasSize().width - 220)
+    : 120
+  const dialogTop = dialogTarget
+    ? Math.min(dialogTarget.y + 8, Math.max(8, canvasSize().height - 180))
+    : 80
+
   return (
     <div className="canvas-wrap" ref={wrapRef}>
       <canvas
@@ -541,9 +556,49 @@ export function LabCanvas({
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
-        onMouseUpCapture={() => { if (pourRef.current) stopPour('commit') }}
         style={{ cursor: hoverDock ? 'pointer' : session.tool === 'select' ? 'default' : 'none' }}
       />
+      {pourDialog && !readOnly && (
+        <div
+          className="pour-dialog"
+          style={{ left: dialogLeft, top: dialogTop }}
+          role="dialog"
+          aria-label="倾倒体积"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div className="hint-title">倾倒体积</div>
+          <div className="hint-line">
+            最多 {formatVolume(pourDialog.maxUl)}
+          </div>
+          <div className="hint-row">
+            <input
+              type="number"
+              min="0.1"
+              step="0.5"
+              value={pourDialog.draftMl}
+              aria-label="倾倒体积"
+              autoFocus
+              onChange={(e) => {
+                setPourDialog(pourDialog ? { ...pourDialog, draftMl: e.target.value } : pourDialog)
+                setPourError('')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') confirmPour()
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  cancelPour(true)
+                }
+              }}
+            />
+            <span>mL</span>
+          </div>
+          {pourError && <div className="hint-message">{pourError}</div>}
+          <div className="hint-row">
+            <button className="btn tiny primary" onClick={confirmPour}>确认</button>
+            <button className="btn tiny ghost" onClick={() => cancelPour(true)}>取消</button>
+          </div>
+        </div>
+      )}
       <div className="canvas-hint">
         {readOnly ? '回放查看中 · 只读' : '拖动器材移动 · 拖入摇床槽位 · 双击开合盖'}
       </div>

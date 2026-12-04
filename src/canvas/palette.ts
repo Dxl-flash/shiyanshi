@@ -5,10 +5,12 @@ import { mixHexColors, shadeHex } from '../domain/color'
 /** 绘制用的颜色与尺寸辅助；颜色混合已迁到领域层（OKLab）。 */
 
 export function liquidColor(instance: ItemInstance): string {
+  // 只混 volumeUl>0 的组分；空 contents → 中性色（库存瓶绘制走 def.color，不经此函数）
   const entries = instance.contents
     .map((part) => {
+      if (part.volumeUl <= 0) return null
       const def = ITEM_MAP[part.reagentId]
-      return def ? { color: def.color, weight: Math.max(0.01, part.volumeUl) } : null
+      return def ? { color: def.color, weight: part.volumeUl } : null
     })
     .filter((entry): entry is { color: string; weight: number } => entry !== null)
   if (entries.length === 0) return '#cfe6f2'

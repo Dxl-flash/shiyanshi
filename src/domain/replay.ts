@@ -227,9 +227,14 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
       if (!isContainer(index, source) || !isContainer(index, target)) return invalid(state, '倾倒只能在容器之间')
       if (source!.sealState === 'closed' || target!.sealState === 'closed') return invalid(state, '容器已封口')
       if (isLocked(state, source!) || isLocked(state, target!)) return invalid(state, '设备运行中')
-      const requested = Math.min(action.payload.volumeUl, source!.volumeUl)
-      if (requested <= 0) return invalid(state, '来源没有液体')
+      const sourceDef = containerDefOf(index, source)
       const targetDef = containerDefOf(index, target)!
+      if (targetDef.stock) return invalid(state, '不能倒入库存瓶')
+      const isStockSource = Boolean(sourceDef?.stock)
+      const requested = isStockSource
+        ? action.payload.volumeUl
+        : Math.min(action.payload.volumeUl, source!.volumeUl)
+      if (requested <= 0) return invalid(state, '来源没有液体')
       const remaining = Math.max(0, targetDef.capacityUl - target!.volumeUl)
       if (remaining <= 1e-9) return invalid(state, '目标容量不足')
 
@@ -239,7 +244,18 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
         else return invalid(state, '目标容量不足')
       }
 
-      const { taken, rest } = takeContents(source!.contents, requested)
+      // 库存瓶不减量：成分直接来自试剂定义（BR-01/BR-14）
+      let taken: ContentPart[]
+      let rest: ContentPart[]
+      if (isStockSource) {
+        if (!sourceDef?.reagentId) return invalid(state, '库存瓶缺少试剂')
+        taken = [{ reagentId: sourceDef.reagentId, volumeUl: gain }]
+        rest = source!.contents
+      } else {
+        const split = takeContents(source!.contents, requested)
+        taken = split.taken
+        rest = split.rest
+      }
       const ratio = requested > 0 ? gain / requested : 0
       let contents = target!.contents
       const everAdded = [...target!.everAdded]
@@ -250,10 +266,13 @@ export function applyAction(state: DomainState, action: Action, index: ContentPa
           if (!everAdded.includes(part.reagentId)) everAdded.push(part.reagentId)
         }
       }
-      let next = replaceInstance(state, source!.uid, {
-        volumeUl: Math.max(0, source!.volumeUl - requested),
-        contents: rest,
-      })
+      let next = state
+      if (!isStockSource) {
+        next = replaceInstance(state, source!.uid, {
+          volumeUl: Math.max(0, source!.volumeUl - requested),
+          contents: rest,
+        })
+      }
       next = replaceInstance(next, target!.uid, {
         volumeUl: Math.min(targetDef.capacityUl, target!.volumeUl + gain),
         contents,

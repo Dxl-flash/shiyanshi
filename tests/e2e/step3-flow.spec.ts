@@ -389,7 +389,7 @@ test('带余液一键弃去：按钮与弃去区都先排废再回「选择」�
   expect((await actions(page)).filter((action) => action.type === 'ADD_LIQUID').length).toBe(afterWaste.length)
 })
 
-test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) => {
+test('倾倒：点源→点目标→弹框输体积→确认，目标增加、源减少', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
   await place(page, 'flask-250', 380, 200)
@@ -404,24 +404,29 @@ test('倾倒：按住松手提交，目标增加、源减少', async ({ page }) 
   await page.locator('.toolrail-list').getByRole('button', { name: '倾倒' }).click()
   const second = (await instances(page))[1]
   await clickUid(page, first.uid, 'flask-250')
-  await page.mouse.move(box.x + second.x + 37, box.y + second.y + 48)
-  await page.mouse.down()
-  await page.waitForTimeout(1200)
-  await page.mouse.up()
 
-  // 成功反馈：toast 报出实际倾倒体积
+  // 点目标：弹出体积输入框（预填最大可倒量），不长按
+  await page.mouse.click(box.x + second.x + 37, box.y + second.y + 48)
+  const dialog = page.locator('.pour-dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('倾倒体积')).toHaveValue('20')
+
+  // 输入 10 mL 并确认
+  await dialog.getByLabel('倾倒体积').fill('10')
+  await dialog.getByRole('button', { name: '确认' }).click()
+
   await expect(page.locator('.toast')).toContainText(/倾倒 \d/)
+  await expect(dialog).toHaveCount(0)
   const list = await instances(page)
   const a = list.find((item) => item.uid === first.uid)!
   const b = list.find((item) => item.uid === second.uid)!
-  expect(a.volumeUl).toBeLessThan(20_000)
-  expect(b.volumeUl).toBeGreaterThan(0)
-  expect(a.volumeUl + b.volumeUl).toBe(20_000)
+  expect(a.volumeUl).toBe(10_000)
+  expect(b.volumeUl).toBe(10_000)
   const all = await actions(page)
   expect(all.filter((action) => action.type === 'POUR')).toHaveLength(1)
 })
 
-test('倾倒：快速单击目标有提示、源保留、无 POUR；按住后可正常倒', async ({ page }) => {
+test('倾倒：弹框 Esc 取消清源；无长按慢倒', async ({ page }) => {
   await ready(page)
   await place(page, 'flask-250', 150, 200)
   await place(page, 'flask-250', 380, 200)
@@ -436,24 +441,29 @@ test('倾倒：快速单击目标有提示、源保留、无 POUR；按住后可
   const second = (await instances(page))[1]
   await clickUid(page, first.uid, 'flask-250')
 
-  // 快速单击目标（down/up 几乎同时）：必须有提示、不提交、源保留。
-  await page.mouse.move(box.x + second.x + 37, box.y + second.y + 48)
-  await page.mouse.down()
-  await page.mouse.up()
-  await expect(page.locator('.toast')).toContainText('按住目标容器不放才能倾倒')
+  // 点目标 → 弹框出现，无 POUR
+  await page.mouse.click(box.x + second.x + 37, box.y + second.y + 48)
+  await expect(page.locator('.pour-dialog')).toBeVisible()
   expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(0)
-  await expect(page.locator('.floating-hint')).toContainText('正在倾倒')
+  await expect(page.locator('.floating-hint')).toContainText('已拿起源')
 
-  // 源还在：按住 ≥100ms 松手即可倒出。
-  await page.mouse.down()
-  await page.waitForTimeout(300)
-  await page.mouse.up()
-  await expect(page.locator('.toast')).toContainText(/倾倒 \d/)
-  expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(1)
+  // Esc：取消、清源、提示
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.toast')).toContainText('已取消倾倒')
+  await expect(page.locator('.pour-dialog')).toHaveCount(0)
+  expect((await actions(page)).filter((action) => action.type === 'POUR')).toHaveLength(0)
 
-  const list = await instances(page)
-  const b = list.find((item) => item.uid === second.uid)!
-  expect(b.volumeUl).toBeGreaterThan(0)
+  // Esc 后 App 全局回「选择」：重新切倾倒再点源
+  await page.locator('.toolrail-list').getByRole('button', { name: '倾倒' }).click()
+  await clickUid(page, first.uid, 'flask-250')
+  await expect(page.locator('.toast')).toContainText('已拿起源容器')
+  await page.mouse.click(box.x + second.x + 37, box.y + second.y + 48)
+  await expect(page.locator('.pour-dialog')).toBeVisible()
+  await page.locator('.pour-dialog').getByRole('button', { name: '取消' }).click()
+  await expect(page.locator('.toast')).toContainText('已取消倾倒')
+  // 取消按钮不清工具：仍在倾倒，可直接再点源
+  await clickUid(page, first.uid, 'flask-250')
+  await expect(page.locator('.toast')).toContainText('已拿起源容器')
 })
 
 test('倾倒：点空白给出提示', async ({ page }) => {

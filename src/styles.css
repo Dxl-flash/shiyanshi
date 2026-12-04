@@ -236,6 +236,15 @@ button, input, select { font-family: inherit; }
   font-size: 11px; color: var(--text);
 }
 .floating-hint input, .floating-hint button { pointer-events: auto; }
+/* 倾倒体积弹框：目标旁输入，不遮挡画布命中（LabCanvas 内绝对定位） */
+.pour-dialog {
+  position: absolute; z-index: 55; width: 200px; padding: 10px 12px;
+  background: #fff; border: 1px solid var(--line-strong);
+  border-radius: 12px; box-shadow: var(--shadow-lift);
+  font-size: 11px; color: var(--text);
+}
+.pour-dialog input { width: 74px; pointer-events: auto; }
+.pour-dialog button { pointer-events: auto; }
 .hint-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
 .hint-line { line-height: 1.6; color: var(--muted); }
 .hint-line.muted { color: var(--muted); }

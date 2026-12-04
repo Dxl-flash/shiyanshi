@@ -10,7 +10,7 @@ import {
   type Session,
 } from '../../src/interaction/toolSession'
 
-/** 倾倒手势回归：快速单击有提示且保留源；按住≥100ms 提交；点空白有提示。 */
+/** 倾倒交互（弹框输体积）：点目标弹输入框；确认提交；Esc/取消清源；无长按慢倒。 */
 
 function flask(uid: string, x: number, volumeUl: number): ItemInstance {
   return {
@@ -53,7 +53,7 @@ interface Harness {
 }
 
 function mount(withSource: boolean): Harness {
-  const onPour = vi.fn()
+  const onPour = vi.fn().mockReturnValue(true)
   const onNotice = vi.fn()
   const onSession = vi.fn()
   const onPickPour = vi.fn()
@@ -99,7 +99,7 @@ function mount(withSource: boolean): Harness {
 const DST = { clientX: 487, clientY: 198 }
 const BLANK = { clientX: 700, clientY: 400 }
 
-describe('倾倒手势（规范流程 B）', () => {
+describe('倾倒交互（点源 → 点目标 → 弹框输体积）', () => {
   let now = 0
   let nowSpy: ReturnType<typeof vi.spyOn>
 
@@ -121,29 +121,69 @@ describe('倾倒手势（规范流程 B）', () => {
     vi.unstubAllGlobals()
   })
 
-  it('快速单击目标：提示按住、保留源、不提交', () => {
-    const { canvas, onPour, onNotice, onSession } = mount(true)
+  it('点目标：弹出体积输入框，不直接提交 POUR', () => {
+    const { canvas, onPour } = mount(true)
 
     fireEvent.mouseDown(canvas, DST)
-    // 按压时长 < 100ms（不推进 performance.now）
-    fireEvent.mouseUp(canvas)
 
-    expect(onNotice).toHaveBeenCalledWith('按住目标容器不放才能倾倒')
     expect(onPour).not.toHaveBeenCalled()
-    const last = onSession.mock.calls.at(-1)?.[0] as Session
-    expect(last.pourSourceUid).toBe('src')
-    expect(last.pourVolumeUl).toBe(0)
+    const dialog = document.querySelector('.pour-dialog')
+    expect(dialog).toBeTruthy()
+    expect(dialog!.getAttribute('aria-label')).toBe('倾倒体积')
+    // 预填可倒最大量（源 10 mL / 目标空 → 10 mL）
+    const input = dialog!.querySelector('input') as HTMLInputElement
+    expect(input.value).toBe('10')
   })
 
-  it('按住 150ms 松手：按现算体积提交并清源', () => {
+  it('确认：按输入体积提交并清源', () => {
     const { canvas, onPour, onSession } = mount(true)
 
     fireEvent.mouseDown(canvas, DST)
-    now += 150
-    fireEvent.mouseUp(canvas)
+    const input = document.querySelector('.pour-dialog input') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '5' } })
+    fireEvent.click(document.querySelector('.pour-dialog .btn.primary')!)
 
-    // 150ms × 2500 μL/s = 375 μL
-    expect(onPour).toHaveBeenCalledWith('src', 'dst', 375)
+    expect(onPour).toHaveBeenCalledWith('src', 'dst', 5_000)
+    expect(document.querySelector('.pour-dialog')).toBeNull()
+    const last = onSession.mock.calls.at(-1)?.[0] as Session
+    expect(last.pourSourceUid).toBeNull()
+  })
+
+  it('超量输入：不提交，弹框显示错误', () => {
+    const { canvas, onPour } = mount(true)
+
+    fireEvent.mouseDown(canvas, DST)
+    const input = document.querySelector('.pour-dialog input') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '999' } })
+    fireEvent.click(document.querySelector('.pour-dialog .btn.primary')!)
+
+    expect(onPour).not.toHaveBeenCalled()
+    expect(document.querySelector('.pour-dialog')).toBeTruthy()
+    expect(document.querySelector('.hint-message')?.textContent).toContain('最多可倒')
+  })
+
+  it('Esc 取消：不提交、清源、提示已取消', () => {
+    const { canvas, onPour, onNotice, onSession } = mount(true)
+
+    fireEvent.mouseDown(canvas, DST)
+    expect(document.querySelector('.pour-dialog')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    expect(onPour).not.toHaveBeenCalled()
+    expect(onNotice).toHaveBeenCalledWith('已取消倾倒')
+    expect(document.querySelector('.pour-dialog')).toBeNull()
+    const last = onSession.mock.calls.at(-1)?.[0] as Session
+    expect(last.pourSourceUid).toBeNull()
+  })
+
+  it('取消按钮：同 Esc（清源 + 提示）', () => {
+    const { canvas, onPour, onNotice, onSession } = mount(true)
+
+    fireEvent.mouseDown(canvas, DST)
+    fireEvent.click(document.querySelector('.pour-dialog .btn.ghost')!)
+
+    expect(onPour).not.toHaveBeenCalled()
+    expect(onNotice).toHaveBeenCalledWith('已取消倾倒')
     const last = onSession.mock.calls.at(-1)?.[0] as Session
     expect(last.pourSourceUid).toBeNull()
   })
@@ -156,7 +196,6 @@ describe('倾倒手势（规范流程 B）', () => {
     expect(onNotice).toHaveBeenCalledWith('请点击容器')
     expect(onPour).not.toHaveBeenCalled()
     const last = onSession.mock.calls.at(-1)?.[0] as Session | undefined
-    // 未进入倒液手势：session 无需回写，但源必须还在
     expect(last ? last.pourSourceUid : 'src').toBe('src')
   })
 
@@ -169,16 +208,14 @@ describe('倾倒手势（规范流程 B）', () => {
     expect(onPickPour).not.toHaveBeenCalled()
   })
 
-  it('Esc 取消进行中的倒液：回滚并提示', () => {
-    const { canvas, onPour, onNotice, onSession } = mount(true)
+  it('无长按定时器：点目标后不因 mouseup 自动提交', () => {
+    const { canvas, onPour } = mount(true)
 
     fireEvent.mouseDown(canvas, DST)
-    now += 150
-    fireEvent.keyDown(window, { key: 'Escape' })
-
+    now += 5_000
+    fireEvent.mouseUp(canvas)
+    // 旧手势会在松手时按计时体积提交；新交互必须等用户确认
     expect(onPour).not.toHaveBeenCalled()
-    expect(onNotice).toHaveBeenCalledWith('已取消倾倒')
-    const last = onSession.mock.calls.at(-1)?.[0] as Session
-    expect(last.pourSourceUid).toBeNull()
+    expect(document.querySelector('.pour-dialog')).toBeTruthy()
   })
 })

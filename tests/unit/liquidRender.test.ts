@@ -73,6 +73,16 @@ describe('TC-RENDER-003 液面高光与描边', () => {
       .toBeLessThan(withLiquid.filter((c) => c.method === 'ellipse').length)
   })
 
+  it('倒空后不画液体 fillRect（无液体色残留）', () => {
+    const empty = draw(flask(0, 'lb-broth'))
+    const withLiquid = draw(flask(50_000, 'lb-broth'))
+    const countLiquidRects = (calls: Call[]) => calls.filter(
+      (c) => c.method === 'fillRect' && (c.args[1] as number) > 10,
+    ).length
+    expect(countLiquidRects(empty)).toBeLessThan(countLiquidRects(withLiquid))
+    expect(countLiquidRects(empty)).toBe(0)
+  })
+
   it('体积越大液面越高（液体 fillRect 的 y 更小）', () => {
     const surfaceTop = (volume: number) => {
       const calls = draw(flask(volume, 'lb-broth'))

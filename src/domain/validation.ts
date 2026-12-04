@@ -214,11 +214,17 @@ export function validateCommand(
       if (lockedByRunningDevice(state, source!) || lockedByRunningDevice(state, target!)) {
         return reject('BR-05', '设备运行中，请先停止')
       }
-      if (source!.volumeUl <= 0) return reject('BR-01', '来源没有液体')
+      const sourceDef = containerDefOf(index, source)
+      const targetDef0 = containerDefOf(index, target)
+      // 库存瓶（试剂瓶）是无限源：不看 volumeUl、不减量（BR-01/BR-14）
+      const isStockSource = Boolean(sourceDef?.stock)
+      if (targetDef0?.stock) return reject('BR-01', '不能倒入库存瓶')
+      if (!isStockSource && source!.volumeUl <= 0) return reject('BR-01', '来源没有液体')
 
-      const requested = Math.min(command.volumeUl, source!.volumeUl)
-      if (requested < command.volumeUl - 1e-9) warnings.push('源液不足，按实际剩余量倾倒')
-      const targetDef = containerDefOf(index, target)!
+      const sourceAvailable = isStockSource ? Number.POSITIVE_INFINITY : source!.volumeUl
+      const requested = Math.min(command.volumeUl, sourceAvailable)
+      if (!isStockSource && requested < command.volumeUl - 1e-9) warnings.push('源液不足，按实际剩余量倾倒')
+      const targetDef = targetDef0!
       const remainingCapacity = availableCapacity(targetDef, target!)
       if (remainingCapacity <= 1e-9) return reject('BR-02', '目标容器已满')
       if (requested <= remainingCapacity + 1e-9) {

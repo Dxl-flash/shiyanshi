@@ -98,7 +98,7 @@ export function FloatingHint({
       )}
       {session.tool === 'pour' && (
         <div className="hint-line">
-          {session.pourSourceUid ? `正在倾倒 ${formatVolume(session.pourVolumeUl)} · 按住目标容器` : '先点击源容器拿起'}
+          {session.pourSourceUid ? '已拿起源 · 点击目标容器输入体积' : '先点击源容器拿起'}
         </div>
       )}
       {session.tool === 'open' && <div className="hint-line muted">点击容器开盖/盖盖；双击也可以</div>}

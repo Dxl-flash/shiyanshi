@@ -82,6 +82,58 @@ describe('倾倒与守恒（TC-UNIT-CONS-002）', () => {
     expect(result.remainingUl).toBe(5_000)
     expect(result.state.instances.find((item) => item.uid === b.uid)!.volumeUl).toBe(250_000)
   })
+
+  it('试剂库存瓶 → 摇瓶可倒，源不减量（BR-01/BR-14）', () => {
+    let state = empty()
+    const bottle = place(state, 'bottle-lb-broth')
+    state = bottle.state
+    // 库存瓶默认已盖（D-49）：先开盖
+    const opened = executeCommand(state, { type: 'TOGGLE_SEAL', uid: bottle.uid }, index)
+    expect(opened.ok).toBe(true)
+    state = opened.state
+    const flask = place(state, 'flask-250', 200, 40)
+    state = flask.state
+
+    const result = executeCommand(state, {
+      type: 'POUR', sourceUid: bottle.uid, targetUid: flask.uid, volumeUl: 5_000,
+    }, index)
+    expect(result.ok).toBe(true)
+    expect(result.transferredUl).toBe(5_000)
+    const src = result.state.instances.find((item) => item.uid === bottle.uid)!
+    const dst = result.state.instances.find((item) => item.uid === flask.uid)!
+    expect(src.volumeUl).toBe(0) // 库存不减量
+    expect(dst.volumeUl).toBe(5_000)
+    expect(dst.contents).toEqual([{ reagentId: 'lb-broth', volumeUl: 5_000 }])
+  })
+
+  it('不能倒入库存瓶', () => {
+    let state = empty()
+    const a = place(state, 'flask-250')
+    state = a.state
+    state = add(state, a.uid, 10_000)
+    const bottle = place(state, 'bottle-pbs', 200, 40)
+    state = bottle.state
+    const opened = executeCommand(state, { type: 'TOGGLE_SEAL', uid: bottle.uid }, index)
+    state = opened.state
+    const result = executeCommand(state, {
+      type: 'POUR', sourceUid: a.uid, targetUid: bottle.uid, volumeUl: 1_000,
+    }, index)
+    expect(result.ok).toBe(false)
+    expect(result.rejection?.message).toContain('库存瓶')
+  })
+
+  it('倒空后源无液体色数据：volumeUl=0 且 contents 空', () => {
+    let state = empty()
+    const a = place(state, 'flask-250')
+    state = a.state
+    const b = place(state, 'flask-250', 200, 40)
+    state = b.state
+    state = add(state, a.uid, 8_000)
+    state = run(state, { type: 'POUR', sourceUid: a.uid, targetUid: b.uid, volumeUl: 8_000 })
+    const src = state.instances.find((item) => item.uid === a.uid)!
+    expect(src.volumeUl).toBe(0)
+    expect(src.contents).toHaveLength(0)
+  })
 })
 
 describe('弃去与余液（TC-UNIT-CONS-007）', () => {

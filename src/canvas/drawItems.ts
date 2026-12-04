@@ -650,7 +650,16 @@ function drawBottle(args: DrawArgs) {
   const { w, h } = itemSizePx(instance.itemId)
   const def = ITEM_MAP[instance.itemId]
   if (!def) return drawUnknown(args)
-  const color = def.color
+  // 试剂库存瓶（category=reagent）：无限源恒满，用试剂色；其它瓶按 volumeUl/fillRatio，空瓶只画玻璃。
+  const isReagent = def.category === 'reagent'
+  const ratio = isReagent
+    ? 1
+    : (def.capacityUl ? Math.max(0, Math.min(1, instance.volumeUl / def.capacityUl)) : 0)
+  const color = isReagent
+    ? def.color
+    : instance.volumeUl > 0
+      ? liquidColor(instance)
+      : null
   const cx = x + w / 2
   const capW = Math.min(28, w * 0.42)
   const capH = Math.max(10, h * 0.11)
@@ -667,15 +676,21 @@ function drawBottle(args: DrawArgs) {
   const topRy = halfNeck * 0.6
   ctx.save()
   applyShadow(ctx, lift ? 1 : 0)
-  // 瓶身（含肩部圆角）
+  // 瓶身底色：有液用深试剂色，空瓶用淡玻璃色（不残留液体色）
   roundedRect(ctx, x + inset, shoulderY, bodyW, bodyH, bodyR)
-  ctx.fillStyle = shade(color, -46); ctx.fill()
+  ctx.fillStyle = color ? shade(color, -46) : 'rgba(168, 202, 224, 0.14)'
+  ctx.fill()
   clearShadow(ctx)
   ctx.save()
   ctx.clip()
-  onLayer?.('liquid')
-  ctx.fillStyle = liquidGradient(ctx, color, shoulderY + 4, y + h)
-  ctx.fillRect(x, shoulderY, w, y + h - shoulderY)
+  if (color && ratio > 0) {
+    const bodyBottom = y + h - 3
+    const liquidH = (bodyBottom - shoulderY) * ratio
+    const liquidY = bodyBottom - liquidH
+    onLayer?.('liquid')
+    ctx.fillStyle = liquidGradient(ctx, color, liquidY, bodyBottom)
+    ctx.fillRect(x, liquidY, w, liquidH + 3)
+  }
   onLayer?.('highlight')
   ctx.fillStyle = glassGradient(ctx, x, w); ctx.fillRect(x, y, w, h)
   ctx.restore()

@@ -321,19 +321,26 @@ export default function App() {
     const def = instance.defId ? index.containers.get(instance.defId) : undefined
     if (!def) { notice('只能倾倒容器里的液体'); return }
     if (instance.capped) { notice('来源已封口，请先开盖'); return }
-    if (instance.volumeUl <= 0) { notice('源容器没有液体'); return }
+    // 库存瓶（试剂瓶）是无限源：volumeUl 恒 0，不按「没有液体」拒绝
+    if (def.stock) {
+      if (!def.reagentId) { notice('试剂瓶缺少试剂定义'); return }
+    } else if (instance.volumeUl <= 0) {
+      notice('源容器没有液体'); return
+    }
     commitSession(pickPourSource(sessionRef.current, uid))
     // 成功也要有明确反馈：画布高亮 + floating hint 文字变化都太容易被忽略
-    notice('已拿起源容器，按住目标容器倾倒')
+    notice('已拿起源容器，点击目标容器输入倾倒体积')
   }
 
-  const onPour = (sourceUid: string, targetUid: string, volumeUl: number) => {
+  const onPour = (sourceUid: string, targetUid: string, volumeUl: number): boolean => {
     const result = apply(labStore.pour(sourceUid, targetUid, volumeUl))
     // 成功反馈：store 的 feedback 只带拒绝/警告，倾倒完成本身也要有提示
     if (result.ok) {
       const head = `倾倒 ${formatVolume(result.transferredUl ?? volumeUl)}`
       notice(result.message ? `${head}；${result.message}` : head)
+      return true
     }
+    return false
   }
 
   const requestSeal = (uid: string) => {

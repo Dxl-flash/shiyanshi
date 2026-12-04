@@ -147,7 +147,11 @@ export function Inspector({
               <div className="prop"><span>容量</span><strong>{formatVolume(containerDef.capacityUl)}</strong></div>
               <div className="prop span2">
                 <span>液体颜色</span>
-                <div className="color-chip" style={{ background: liquidColor(instance) }} />
+                <div
+                  className="color-chip"
+                  style={{ background: instance.volumeUl > 0 ? liquidColor(instance) : 'transparent' }}
+                  title={instance.volumeUl > 0 ? undefined : '空'}
+                />
               </div>
               <div className="prop"><span>封口</span><strong>{instance.capped ? (seal?.name ?? '已盖盖') : '开口'}</strong></div>
               <div className="prop"><span>标签</span><strong>{instance.label || '无'}</strong></div>

@@ -13,7 +13,7 @@ export interface SceneOverlay {
   hoverSlot?: { deviceUid: string; slotId: string } | null
   hoverDock?: DockKey | null
   pour?: { sourceUid: string; targetUid: string } | null
-  /** 已选中的倾倒源（尚未按住目标）：画布上给出「拿起」高亮反馈。 */
+  /** 已选中的倾倒源（尚未点目标/弹框未关）：画布上给出「拿起」高亮反馈。 */
   pourSource?: string | null
   index?: ContentPackIndex
 }
