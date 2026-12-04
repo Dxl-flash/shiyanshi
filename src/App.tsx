@@ -323,6 +323,8 @@ export default function App() {
     if (instance.capped) { notice('来源已封口，请先开盖'); return }
     if (instance.volumeUl <= 0) { notice('源容器没有液体'); return }
     commitSession(pickPourSource(sessionRef.current, uid))
+    // 成功也要有明确反馈：画布高亮 + floating hint 文字变化都太容易被忽略
+    notice('已拿起源容器，按住目标容器倾倒')
   }
 
   const onPour = (sourceUid: string, targetUid: string, volumeUl: number) => {

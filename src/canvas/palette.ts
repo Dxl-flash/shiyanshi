@@ -90,21 +90,25 @@ export function clearShadow(ctx: CanvasRenderingContext2D) {
   ctx.shadowOffsetY = 0
 }
 
-/** 选中：蓝色虚线框 + 柔和外发光；悬停：描边加深，不加发光（visual-style §2）。 */
+/**
+ * 选中：蓝色虚线框 + 柔和外发光；悬停：描边加深，不加发光（visual-style §2）。
+ * lifted（倾倒「拿起」源）：青蓝加粗 + 更强发光——与普通选中框区分，
+ * 否则 selectedUid 已是该容器时点击前后画布无任何视觉变化（用户实测「无反馈」）。
+ */
 export function drawSelection(
   ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
-  selected: boolean, hovered = false,
+  selected: boolean, hovered = false, lifted = false,
 ) {
   if (!selected && !hovered) return
   ctx.save()
   if (selected) {
-    ctx.shadowColor = 'rgba(47, 111, 237, 0.35)'
-    ctx.shadowBlur = 10
-    ctx.strokeStyle = '#2F6FED'
+    ctx.shadowColor = lifted ? 'rgba(56, 189, 248, 0.55)' : 'rgba(47, 111, 237, 0.35)'
+    ctx.shadowBlur = lifted ? 16 : 10
+    ctx.strokeStyle = lifted ? '#38BDF8' : '#2F6FED'
   } else {
     ctx.strokeStyle = 'rgba(47, 111, 237, 0.55)'
   }
-  ctx.lineWidth = 1.5
+  ctx.lineWidth = lifted && selected ? 2 : 1.5
   ctx.setLineDash([5, 4])
   roundedRect(ctx, x - 8, y - 8, w + 16, h + 16, 10)
   ctx.stroke()

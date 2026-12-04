@@ -391,10 +391,10 @@ export function renderLab(
       : instanceBounds(state, index, instance)
     const selected = selectedUid === instance.uid
     const hovered = hoverUid === instance.uid
-    // 倾倒源复用选中框画「拿起」反馈（流程 B：选源后要有可见响应）
+    // 倾倒源画「拿起」高亮（lifted 样式与普通选中区分——同框重画无视觉增量时也能看出变化）
     const pourSource = args.pourSource === instance.uid
     if (selected || hovered || pourSource) {
-      drawSelection(ctx, bounds.x, bounds.y, bounds.w, bounds.h, selected || pourSource, hovered)
+      drawSelection(ctx, bounds.x, bounds.y, bounds.w, bounds.h, selected || pourSource, hovered, pourSource)
     }
   }
   if (args.pour) drawPourHint(ctx, state, args.pour, index)
